@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block auth %}
+<section class="auth-carte">
+  <div class="auth-gauche">
+    <span class="logo-mark grand">A</span>
+    <h1>Atlas People Payroll</h1>
+    <p>La paie marocaine, la saisie des employés et l'analyse RH — dans un seul espace sécurisé.</p>
+    <ul><li>CNSS · AMO · IR calculés par Python</li>
+    <li>Validation RH des fiches employés</li>
+    <li>Détection d'anomalies &amp; score GPEC</li></ul>
+  </div>
+  <div class="auth-droite">
+    <h2>{{ "Créer un compte employé" if mode=="inscription" else "Bon retour" }}</h2>
+    <p class="note">{{ "Votre fiche partira en validation RH." if mode=="inscription" else "Accédez à votre espace selon votre rôle." }}</p>
+    <form method="post">
+    {% if mode=="inscription" %}<label>Nom complet<input name="nom" required autocomplete="name"></label>{% endif %}
+    <label>Adresse e-mail<input name="email" type="email" required autocomplete="email"></label>
+    <label>Mot de passe<input name="mot_de_passe" type="password" required autocomplete="current-password"></label>
+    <button class="plein">{{ "Créer le compte" if mode=="inscription" else "Se connecter" }}</button></form>
+    {% if mode=="inscription" %}<p>Déjà un compte ? <a href="/connexion">Se connecter</a></p>
+    {% else %}<p>Nouvel employé ? <a href="/inscription">Créer un compte</a></p>
+    <p class="demo">Démo admin : admin@atlas.local / admin123</p>{% endif %}
+  </div>
+</section>{% endblock %}

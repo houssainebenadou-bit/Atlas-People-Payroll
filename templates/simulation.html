@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Décision · Python</p><h1>Simulation &amp; alertes contrats</h1>
+<section class="carte"><h2>Simuler un recrutement</h2>
+<p>Masse salariale nette actuelle : <strong>{{total}} DH / mois</strong></p>
+<form method="post" class="formulaire">
+<label>Nombre de recrutements<input type="number" name="nombre" min="1" value="2" required></label>
+<label>Salaire brut proposé (DH)<input type="number" name="salaire" min="1" value="7000" required></label>
+<button>Simuler</button></form>
+{% if resultat %}<p class="flash">{{resultat.nb}} recrutement(s) à {{resultat.salaire}} DH brut
+(net {{resultat.net_un}} DH chacun) → nouvelle masse <strong>{{resultat.nouvelle_masse}} DH/mois</strong>,
+prévision 6 mois <strong>{{resultat.prevision}} DH</strong>.</p>{% endif %}
+</section>
+<section class="carte"><h2>🔔 Alertes ancienneté &amp; contrats</h2>
+{% for a in alertes %}<p class="ligne-alerte">🔔 {{a}}</p>{% endfor %}
+{% if not alertes %}<p class="note">Aucune alerte d'ancienneté ou de contrat.</p>{% endif %}
+</section>{% endblock %}

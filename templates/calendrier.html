@@ -1,0 +1,14 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Temps &amp; présence · Gantt</p><h1>Calendrier congés &amp; absences</h1>
+<section class="carte"><h2>Diagramme de Gantt <span class="note">{{periode}}</span></h2>
+{% if not gantt %}<p class="note">Aucun événement planifié.</p>{% endif %}
+{% for g in gantt %}
+<div class="gantt-ligne">
+  <span class="gantt-nom"><strong>{{g.nom}}</strong><br>
+  <small>{{g.type}} · {{g.debut}} → {{g.fin}} · {{g.statut}}</small></span>
+  <span class="gantt-piste"><span class="gantt-barre {{ 'absence' if g.type=='Absence' else 'conge' }}"
+    style="left:{{g.gauche}}%;width:{{g.largeur}}%" title="{{g.nom}} {{g.debut}} - {{g.fin}}"></span></span>
+</div>{% endfor %}
+<p class="note"><span class="badge ok">Congé</span> <span class="badge refus">Absence</span>
+La position et la longueur de chaque barre correspondent aux dates réelles.</p>
+</section>{% endblock %}

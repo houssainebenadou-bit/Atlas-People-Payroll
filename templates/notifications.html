@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Centre d'alertes</p><h1>Notifications</h1>
+<section class="carte">
+{% if not items %}<p class="note">Rien en attente. Tout est traité. 🎉</p>{% endif %}
+{% for i in items %}<p class="ligne-alerte">🔔 {{i.texte}} — <a href="{{i.lien}}">Traiter</a></p>{% endfor %}
+</section>{% endblock %}

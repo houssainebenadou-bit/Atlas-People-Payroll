@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Traçabilité</p><h1>Journal d'audit</h1>
+<table><tr><th>Date</th><th>Acteur</th><th>Action</th></tr>
+{% for l in lignes %}<tr><td>{{l.date}}</td><td><strong>{{l.acteur}}</strong></td><td>{{l.action}}</td></tr>{% endfor %}
+</table>
+{% if not lignes %}<p class="note">Aucune action enregistrée pour le moment.</p>{% endif %}
+{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Talents</p><h1>Recrutement</h1>
+<section class="carte"><h2>Nouveau candidat</h2>
+<form method="post" class="formulaire">
+<label>Nom complet<input name="nom" required></label>
+<label>E-mail<input name="email" type="email"></label>
+<label>Poste visé<select name="poste_vise">
+<option>Comptable</option><option>Commercial</option><option>Responsable RH</option>
+<option>Developpeur</option><option>Assistant administratif</option></select></label>
+<label>Compétences / 100<input type="number" name="competences" min="0" max="100" required></label>
+<label>Expérience (années)<input type="number" name="experience" min="0" required></label>
+<button>Ajouter et classer</button></form></section>
+<table><tr><th>Rang</th><th>Candidat</th><th>Poste visé</th><th>Matching Python</th><th>Statut</th><th>Actions</th></tr>
+{% for c in candidats %}<tr>
+<td><strong>#{{loop.index}}</strong></td>
+<td><span class="avatar petit">{{c.nom[0]}}</span><strong>{{c.nom}}</strong></td>
+<td>{{c.poste_vise}} <span class="note">(requis {{c.requis}})</span></td>
+<td><span class="score"><span style="width:{{c.score}}%"></span></span> {{c.score}}/100</td>
+<td><span class="badge {{ 'ok' if c.statut=='Retenu' else 'attente' if c.statut=='En cours' else 'refus' }}">{{c.statut}}</span></td>
+<td class="actions">
+<form method="post" action="/recrutement/{{c.id}}/retenir"><button>Retenir</button></form>
+<form method="post" action="/recrutement/{{c.id}}/refuser"><button>Refuser</button></form></td>
+</tr>{% endfor %}</table>{% endblock %}

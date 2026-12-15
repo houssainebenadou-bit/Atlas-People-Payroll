@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Talents</p><h1>Évaluations annuelles</h1>
+{% if est_rh %}<section class="carte"><h2>Nouvelle évaluation</h2>
+<form method="post" class="formulaire">
+<label>Employé<select name="employe_id">{% for e in employes %}<option value="{{e.id}}">{{e.nom}} {{e.prenom}}</option>{% endfor %}</select></label>
+<label>Année<input type="number" name="annee" value="2026"></label>
+<label>Note / 20<input type="number" name="note" min="0" max="20" step="0.5" required></label>
+<label>Commentaire<input name="commentaire"></label>
+<p class="note">La note met à jour les compétences (note × 5) et donc le score GPEC.</p>
+<button>Enregistrer</button></form></section>{% endif %}
+<table><tr><th>Employé</th><th>Année</th><th>Note</th><th>Commentaire</th></tr>
+{% for ev in evaluations %}<tr>
+<td><span class="avatar petit">{{ev.nom[0]}}{{ev.prenom[0]}}</span><strong>{{ev.nom}} {{ev.prenom}}</strong></td>
+<td>{{ev.annee}}</td><td><strong>{{ev.note}}/20</strong></td><td>{{ev.commentaire}}</td></tr>{% endfor %}
+</table>{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Rémunération</p><h1>Demandes d'augmentation</h1>
+<section class="carte"><h2>{{ "Nouvelle demande (RH)" if est_rh else "Demander une augmentation" }}</h2>
+<form method="post" class="formulaire">
+{% if est_rh %}<label>Employé<select name="employe_id">{% for e in employes %}<option value="{{e.id}}">{{e.nom}} {{e.prenom}}</option>{% endfor %}</select></label>{% endif %}
+<label>Montant demandé (DH / mois)<input type="number" name="montant" min="1" required></label>
+<label>Raison<input name="raison" placeholder="Ex. objectifs dépassés"></label>
+<button>Envoyer la demande</button></form></section>
+<table><tr><th>Employé</th><th>Demandé</th><th>Raison</th><th>Impact simulé (Python)</th><th>Statut</th>{% if est_rh %}<th>Actions</th>{% endif %}</tr>
+{% for d in demandes %}<tr>
+<td><span class="avatar petit">{{d.nom[0]}}{{d.prenom[0]}}</span><strong>{{d.nom}} {{d.prenom}}</strong></td>
+<td>+{{d.montant}} DH</td><td>{{d.raison}}</td>
+<td>Net {{d.impact.nouveau_net}} DH (+{{d.impact.delta_net}}) · Masse {{d.impact.nouvelle_masse}} DH</td>
+<td><span class="badge {{ 'ok' if d.statut=='Approuvee' else 'attente' if d.statut=='En attente' else 'refus' }}">{{d.statut}}</span></td>
+{% if est_rh %}<td class="actions">
+<form method="post" action="/augmentations/{{d.id}}/approuver"><button>Approuver</button></form>
+<form method="post" action="/augmentations/{{d.id}}/refuser"><button>Refuser</button></form></td>{% endif %}
+</tr>{% endfor %}</table>{% endblock %}

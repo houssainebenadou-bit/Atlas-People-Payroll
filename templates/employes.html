@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Gestion RH</p><h1>Employés</h1>
+<form method="get" class="recherche"><input name="q" value="{{q}}" placeholder="Rechercher nom, CIN, poste, département">
+<button>Rechercher</button><a class="bouton" href="/employes/export.csv">Exporter CSV</a></form>
+<table><tr><th>Nom</th><th>CIN</th><th>Poste</th><th>Département</th><th>Salaire</th><th>Statut</th><th>Source</th><th>Actions</th><th>Paie</th></tr>
+{% for e in employes %}<tr><td><span class="avatar petit">{{e.nom[0]}}{{e.prenom[0]}}</span> <a href="/employe/{{e.id}}"><strong>{{e.nom}} {{e.prenom}}</strong></a></td><td>{{e.cin}}</td><td>{{e.poste}}</td>
+<td>{{e.departement}}</td><td>{{e.salaire}} DH</td><td><span class="badge {{ 'ok' if e.statut=='Validee' else 'attente' if e.statut=='En attente RH' else 'refus' }}">{{e.statut}}</span></td><td>{{e.source}}</td>
+<td class="actions">
+<form method="post" action="/employes/{{e.id}}/valider"><button>Valider</button></form>
+<form method="post" action="/employes/{{e.id}}/refuser"><button>Refuser</button></form>
+<form method="post" action="/employes/{{e.id}}/supprimer" onsubmit="return confirm('Supprimer cette fiche ?')"><button>Supprimer</button></form>
+</td><td><a href="/bulletin/{{e.id}}">Bulletin</a></td></tr>{% endfor %}</table>{% endblock %}

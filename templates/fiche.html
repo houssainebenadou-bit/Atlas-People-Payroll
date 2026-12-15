@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Fiche employé</p><h1>{{e.nom}} {{e.prenom}}</h1>
+<div class="grille">
+<div class="stat"><span class="icone bleu">💼</span><h2 style="font-size:21px">{{e.poste}}</h2><p>{{e.departement}} · {{e.contrat}} · CIN {{e.cin}}</p></div>
+<div class="stat"><span class="icone vert">💰</span><h2>{{paie.net}} <small>DH net</small></h2><p>Brut {{paie.brut}} DH · CNSS {{paie.cnss}} · AMO {{paie.amo}} · IR {{paie.ir}}</p></div>
+<div class="stat"><span class="icone violet">⭐</span><h2>{{score}}<small>/100</small></h2><p>Score GPEC · compétences {{e.competences}}/100 · {{e.experience}} ans d'expérience</p></div>
+<div class="stat"><span class="icone orange">📌</span><h2 style="font-size:21px">{{e.statut}}</h2><p>Source : {{e.source}} · {{e.email}} · {{e.telephone}}</p></div>
+</div>
+{% if proposition %}<section class="carte"><h2>🔀 Proposition de mobilité</h2>
+<p>{{e.poste}} → <strong>{{proposition.poste_propose}}</strong> — {{proposition.raison}}
+<a href="/mobilite">Décider dans Mobilité</a></p></section>{% endif %}
+{% if formation %}<section class="carte"><h2>🎓 Formation proposée</h2>
+<p><strong>{{formation.formation}}</strong> — {{formation.raison}}</p></section>{% endif %}
+<section class="carte"><h2>Historique</h2>
+{% for c in conges %}<p>🌴 Congé {{c.debut}} → {{c.fin}} ({{c.statut}})</p>{% endfor %}
+{% for a in absences %}<p>🚫 Absence {{a.date}}, {{a.jours}} j ({{ "justifiée" if a.justifiee else "non justifiée" }})</p>{% endfor %}
+{% for ev in evaluations %}<p>📝 Évaluation {{ev.annee}} : <strong>{{ev.note}}/20</strong> {{ev.commentaire}}</p>{% endfor %}
+{% for doc in documents_emp %}<p>🗄️ {{doc.type}} : {{doc.nom}} ({{doc.statut}})</p>{% endfor %}
+{% for d in augmentations %}<p>💸 Augmentation +{{d.montant}} DH ({{d.statut}}) — {{d.raison}}</p>{% endfor %}
+{% if not conges and not absences and not evaluations and not augmentations %}
+<p class="note">Aucun historique pour le moment.</p>{% endif %}
+<p><a class="bouton" href="/bulletin/{{e.id}}">Bulletin de paie</a></p></section>
+{% endblock %}

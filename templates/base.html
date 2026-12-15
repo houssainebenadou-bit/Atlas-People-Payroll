@@ -1,0 +1,50 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas People Payroll</title><link rel="stylesheet" href="/static/style.css"></head>
+<body>
+{% if u %}
+<div class="layout">
+<aside class="sidebar">
+  <a class="logo" href="/"><span class="logo-mark">A</span><span>Atlas<small>People Payroll</small></span></a>
+  <nav>
+    <a href="/" class="{{ 'actif' if request.path=='/' }}">Tableau de bord</a>
+    <a href="/saisie" class="{{ 'actif' if request.path=='/saisie' }}">Saisie des employés</a>
+    <a href="/conges" class="{{ 'actif' if request.path=='/conges' }}">Congés</a>
+    <a href="/absences" class="{{ 'actif' if request.path=='/absences' }}">Absences</a>
+    <a href="/augmentations" class="{{ 'actif' if request.path=='/augmentations' }}">Augmentations</a>
+    <a href="/evaluations" class="{{ 'actif' if request.path=='/evaluations' }}">Évaluations</a>
+    <a href="/organigramme" class="{{ 'actif' if request.path=='/organigramme' }}">Organigramme</a>
+    <a href="/calendrier" class="{{ 'actif' if request.path=='/calendrier' }}">Calendrier</a>
+    <a href="/presence" class="{{ 'actif' if request.path=='/presence' }}">Pointage</a>
+    <a href="/avances" class="{{ 'actif' if request.path=='/avances' }}">Avances</a>
+    <a href="/documents" class="{{ 'actif' if request.path=='/documents' }}">Documents</a>
+    {% if u.role in ('admin','rh') %}
+    <a href="/employes" class="{{ 'actif' if request.path=='/employes' }}">Employés</a>
+    <a href="/repertoire" class="{{ 'actif' if request.path=='/repertoire' }}">Répertoire 360°</a>
+    <a href="/paie" class="{{ 'actif' if request.path=='/paie' }}">Paie &amp; analyse</a>
+    <a href="/mobilite" class="{{ 'actif' if request.path=='/mobilite' }}">Mobilité &amp; alertes</a>
+    <a href="/recrutement" class="{{ 'actif' if request.path=='/recrutement' }}">Recrutement</a>
+    <a href="/notifications" class="{{ 'actif' if request.path=='/notifications' }}">Notifications{% if nb_notifications %} <span class="badge refus">{{nb_notifications}}</span>{% endif %}</a>
+    <a href="/journal" class="{{ 'actif' if request.path=='/journal' }}">Journal d'audit</a>
+    <a href="/rapport" class="{{ 'actif' if request.path=='/rapport' }}">Rapport mensuel</a>
+    <a href="/import" class="{{ 'actif' if request.path=='/import' }}">Importer CSV</a>
+    <a href="/supplements" class="{{ 'actif' if request.path=='/supplements' }}">Primes &amp; heures sup.</a>
+    <a href="/simulation" class="{{ 'actif' if request.path=='/simulation' }}">Simulation</a>
+    {% endif %}
+  </nav>
+  <div class="profil"><span class="avatar">{{ u.nom[0] }}</span>
+    <span><strong>{{ u.nom }}</strong><small>{{ u.role }}</small></span></div>
+  <button class="bascule-sombre" onclick="basculerSombre()">🌙 Mode sombre</button>
+  <a class="deconnexion" href="/deconnexion">Déconnexion</a>
+</aside>
+<main class="contenu">
+{% for cat,msg in get_flashed_messages(with_categories=true) %}<p class="flash {{cat}}">{{msg}}</p>{% endfor %}
+{% block contenu %}{% endblock %}
+</main></div>
+{% else %}
+<main class="auth-page">
+{% for cat,msg in get_flashed_messages(with_categories=true) %}<p class="flash {{cat}}">{{msg}}</p>{% endfor %}
+{% block auth %}{% endblock %}
+</main>
+{% endif %}
+<script src="/static/app.js"></script></body></html>

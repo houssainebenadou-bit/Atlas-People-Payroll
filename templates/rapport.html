@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Direction</p><h1>Rapport mensuel RH</h1>
+<div class="grille">
+<div class="stat"><span class="icone bleu">👥</span><h2>{{employes|length}}</h2><p>Employés actifs</p></div>
+<div class="stat"><span class="icone vert">💰</span><h2>{{total}} <small>DH</small></h2><p>Masse salariale nette</p></div>
+<div class="stat"><span class="icone violet">📈</span><h2>{{prevision}} <small>DH</small></h2><p>Prévision 6 mois</p></div>
+<div class="stat"><span class="icone orange">⚠️</span><h2>{{anomalies|length + alertes|length}}</h2><p>Alertes &amp; anomalies</p></div>
+</div>
+<section class="carte"><h2>Paie du mois</h2>
+<table><tr><th>Employé</th><th>Poste</th><th>Brut</th><th>Net</th><th>Score GPEC</th></tr>
+{% for e in employes %}<tr><td><strong>{{e.nom}} {{e.prenom}}</strong></td><td>{{e.poste}}</td>
+<td>{{e.paie.brut}} DH</td><td><strong>{{e.paie.net}} DH</strong></td><td>{{e.score}}/100</td></tr>{% endfor %}
+</table></section>
+<section class="carte"><h2>Congés &amp; absences</h2>
+{% for c in conges %}<p>🌴 {{c.nom}} {{c.prenom}} : {{c.debut}} → {{c.fin}} ({{c.statut}})</p>{% endfor %}
+{% for a in absences %}<p>🚫 {{a.nom}} {{a.prenom}} : {{a.date}}, {{a.jours}} j ({{ "justifiée" if a.justifiee else "non justifiée" }})</p>{% endfor %}
+</section>
+<section class="carte"><h2>Alertes</h2>
+{% for x in anomalies %}<p>⚠️ {{x}}</p>{% endfor %}
+{% for a in alertes %}<p>⚠️ {{a.employe.nom}} {{a.employe.prenom}} — {{a.message}}</p>{% endfor %}
+{% if not anomalies and not alertes %}<p class="note">Aucune alerte ce mois-ci.</p>{% endif %}
+<button onclick="window.print()">Imprimer / Enregistrer en PDF</button></section>
+{% endblock %}

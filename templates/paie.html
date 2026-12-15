@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Moteur Python</p><h1>Paie &amp; analyse</h1>
+<table><tr><th>Employé</th><th>Brut</th><th>CNSS</th><th>AMO</th><th>IR</th><th>Net</th><th>Score GPEC</th><th>Paie</th></tr>
+{% for e in employes %}<tr><td>{{e.nom}} {{e.prenom}}</td><td>{{e.paie.brut}}</td><td>{{e.paie.cnss}}</td>
+<td>{{e.paie.amo}}</td><td>{{e.paie.ir}}</td><td><strong>{{e.paie.net}} DH</strong></td><td><span class="score"><span style="width:{{e.score}}%"></span></span> {{e.score}}/100</td><td><a href="/bulletin/{{e.id}}">Bulletin</a></td></tr>{% endfor %}
+</table>
+<p>Masse salariale nette : <strong>{{total}} DH</strong> · Prévision 6 mois : <strong>{{prevision}} DH</strong></p>
+<h2>Anomalies détectées</h2>
+{% if anomalies %}<ul>{% for a in anomalies %}<li>{{a}}</li>{% endfor %}</ul>
+{% else %}<p>Aucune anomalie détectée.</p>{% endif %}{% endblock %}

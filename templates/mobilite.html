@@ -1,0 +1,24 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Talents · Moteur Python</p><h1>Mobilité &amp; alertes</h1>
+<section class="carte"><h2>🔀 Propositions de changement de poste</h2>
+{% if not propositions %}<p class="note">Aucune proposition pour le moment.</p>{% endif %}
+{% for p in propositions %}<div class="ligne-alerte">
+<p><span class="avatar petit">{{p.employe.nom[0]}}{{p.employe.prenom[0]}}</span>
+<strong>{{p.employe.nom}} {{p.employe.prenom}}</strong> — {{p.employe.poste}} → <strong>{{p.poste_propose}}</strong>
+<span class="badge ok">Score {{p.score}}/100</span></p>
+<p class="note">{{p.raison}} Approbation = nouveau poste + 10 % de salaire.</p>
+<div class="actions">
+<form method="post" action="/mobilite/{{p.employe.id}}/approuver">
+<input type="hidden" name="poste_propose" value="{{p.poste_propose}}"><button>Approuver</button></form>
+<form method="post" action="/mobilite/{{p.employe.id}}/refuser">
+<input type="hidden" name="poste_propose" value="{{p.poste_propose}}"><button>Refuser</button></form>
+</div></div>{% endfor %}</section>
+<section class="carte"><h2>⚠️ Risque de départ</h2>
+{% if not alertes %}<p class="note">Aucun employé excellent sous-payé détecté.</p>{% endif %}
+{% for a in alertes %}<p><strong>{{a.employe.nom}} {{a.employe.prenom}}</strong> — {{a.message}}</p>{% endfor %}
+</section>
+<section class="carte"><h2>🎓 Plans de formation proposés</h2>
+{% if not formations %}<p class="note">Toute l'équipe est au niveau.</p>{% endif %}
+{% for f in formations %}<p><strong>{{f.employe.nom}} {{f.employe.prenom}}</strong> →
+<strong>{{f.formation}}</strong> <span class="note">({{f.raison}})</span></p>{% endfor %}
+</section>{% endblock %}

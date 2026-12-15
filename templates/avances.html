@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Rémunération</p><h1>Avances sur salaire</h1>
+<section class="carte"><h2>{{ "Nouvelle demande (RH)" if est_rh else "Demander une avance" }}</h2>
+<form method="post" class="formulaire">
+{% if est_rh %}<label>Employé<select name="employe_id">{% for e in employes %}<option value="{{e.id}}">{{e.nom}} {{e.prenom}}</option>{% endfor %}</select></label>{% endif %}
+<label>Montant (DH)<input type="number" name="montant" min="1" required></label>
+<label>Raison<input name="raison"></label>
+<p class="note">Python signale toute avance supérieure à 50 % du salaire. Approuvée, elle est déduite du bulletin.</p>
+<button>Envoyer</button></form></section>
+<table><tr><th>Employé</th><th>Montant</th><th>% du salaire</th><th>Raison</th><th>Statut</th>{% if est_rh %}<th>Actions</th>{% endif %}</tr>
+{% for a in avances %}<tr><td><strong>{{a.nom}} {{a.prenom}}</strong></td><td>{{a.montant}} DH</td>
+<td>{{ (a.montant / a.salaire * 100)|round(1) if a.salaire else 0 }} %</td><td>{{a.raison}}</td>
+<td><span class="badge {{ 'ok' if a.statut=='Approuvee' else 'attente' if a.statut=='En attente' else 'refus' }}">{{a.statut}}</span></td>
+{% if est_rh %}<td class="actions">
+<form method="post" action="/avances/{{a.id}}/approuver"><button>Approuver</button></form>
+<form method="post" action="/avances/{{a.id}}/refuser"><button>Refuser</button></form></td>{% endif %}
+</tr>{% endfor %}</table>{% endblock %}

@@ -1,0 +1,23 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Vue d'ensemble</p><h1>Tableau de bord</h1>
+<div class="grille">
+<a class="stat" href="/employes"><span class="icone bleu">👥</span><h2>{{nb}}</h2><p>Employés · voir détails →</p></div></a>
+<a class="stat" href="/employes"><span class="icone orange">⏳</span><h2>{{attente}}</h2><p>Fiches en attente RH · traiter →</p></div></a>
+<a class="stat" href="/calendrier"><span class="icone violet">🌴</span><h2>{{conges_attente}}</h2><p>Demandes de congé · voir Gantt →</p></div></a>
+<a class="stat" href="/paie"><span class="icone vert">💰</span><h2>{{total_net}} <small>DH</small></h2><p>Masse salariale nette / mois · détails paie →</p></div></a>
+<a class="stat" href="/rapport"><span class="icone violet">📈</span><h2>{{prevision}} <small>DH</small></h2><p>Prévision 6 mois · rapport →</p></div></a>
+</div>
+<div class="grille" style="margin-top:20px">
+<section class="carte" style="margin-top:0"><h2>Masse salariale par département</h2>
+{% for g in graphique_dept %}<a class="barre-ligne" href="/employes?q={{g.nom}}"><span>{{g.nom}}</span>
+<span class="barre"><span style="width:{{g.pct}}%"></span></span><strong>{{g.valeur}} DH</strong></a>{% endfor %}
+</section>
+<a class="carte" style="margin-top:0;display:block;color:inherit" href="/rapport"><h2>Prévision 6 mois</h2>
+<div class="colonnes">{% for g in graphique_prev %}
+<div class="colonne"><span class="colonne-barre" style="height:{{g.pct}}%"></span><small>{{g.mois}}</small></div>
+{% endfor %}</div><p class="note">Hausse de 2 % intégrée à partir du mois 4. Cliquer pour le rapport →</p></a>
+</div>
+<section class="carte"><h2>Actions rapides</h2>
+<p><a class="bouton" href="/saisie">Saisir un employé</a>
+{% if u.role in ('admin','rh') %}<a class="bouton secondaire" href="/paie">Voir la paie &amp; l'analyse</a>{% endif %}</p>
+</section>{% endblock %}

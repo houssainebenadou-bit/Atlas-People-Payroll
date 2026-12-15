@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Entreprise</p><h1>Organigramme</h1>
+<div class="org-racine"><span class="logo-mark">A</span><strong>Atlas People Payroll</strong></div>
+<div class="grille">
+{% for dept, membres in departements.items() %}
+<section class="carte" style="margin-top:0"><h2>{{dept}} <span class="badge ok">{{membres|length}}</span></h2>
+{% for e in membres %}<p class="ligne-alerte">
+<span class="avatar petit">{{e.nom[0]}}{{e.prenom[0]}}</span>
+<strong>{{e.nom}} {{e.prenom}}</strong><br><span class="note">{{e.poste}}</span></p>{% endfor %}
+</section>{% endfor %}
+</div>{% endblock %}

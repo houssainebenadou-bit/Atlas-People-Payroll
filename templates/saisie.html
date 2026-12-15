@@ -1,0 +1,26 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">{{ "Gestion RH" if est_rh else "Mon espace" }}</p><h1>{{ "Saisie des employés" if est_rh else "Espace employé" }}</h1>
+{% if fiche %}<p class="flash ok">Votre fiche : <strong>{{fiche.statut}}</strong></p>{% endif %}
+<form method="post" class="carte formulaire">
+<h2>Informations personnelles</h2>
+<label>Nom<input name="nom" required value="{{fiche.nom if fiche else ''}}"></label>
+<label>Prénom<input name="prenom" required value="{{fiche.prenom if fiche else ''}}"></label>
+<label>CIN<input name="cin" required placeholder="AB123456" value="{{fiche.cin if fiche else ''}}"></label>
+<label>Date de naissance<input name="date_naissance" type="date" value="{{fiche.date_naissance if fiche else ''}}"></label>
+<label>Email<input name="email" type="email" value="{{fiche.email if fiche else ''}}"></label>
+<label>Téléphone<input name="telephone" value="{{fiche.telephone if fiche else ''}}"></label>
+<label>Ville / adresse<input name="adresse" value="{{fiche.adresse if fiche else ''}}"></label>
+<label>Contact d'urgence<input name="contact_urgence" value="{{fiche.contact_urgence if fiche else ''}}"></label>
+<label>Personnes à charge<input name="charges" type="number" min="0" value="{{fiche.charges if fiche else 0}}"></label>
+{% if est_rh %}<h2>Informations RH</h2>
+<label>Poste<input name="poste"></label><label>Département<input name="departement"></label>
+<label>Contrat<select name="contrat"><option>CDI</option><option>CDD</option><option>Stage</option><option>Temps partiel</option></select></label>
+<label>Date d'embauche<input name="date_embauche" type="date"></label>
+<label>Salaire brut mensuel (DH)<input name="salaire" type="number" step="0.01" min="0"></label>
+<label>N° CNSS<input name="cnss"></label>
+<label>Compétences /100<input name="competences" type="number" min="0" max="100" value="0"></label>
+<label>Expérience (années)<input name="experience" type="number" min="0" value="0"></label>
+<label>Formations<input name="formations" type="number" min="0" value="0"></label>
+<label>Ancienneté (années)<input name="anciennete" type="number" min="0" value="0"></label>
+{% else %}<p class="note">Le poste, le contrat et le salaire sont remplis par le RH après validation.</p>{% endif %}
+<button>Enregistrer la fiche</button></form>{% endblock %}

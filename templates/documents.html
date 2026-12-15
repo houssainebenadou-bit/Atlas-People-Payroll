@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Dossiers</p><h1>Coffre de documents</h1>
+{% if est_rh and sans_contrat %}<section class="carte"><h2>⚠️ Dossiers incomplets</h2>
+{% for e in sans_contrat %}<p>📁 {{e.nom}} {{e.prenom}} : contrat manquant dans le coffre.</p>{% endfor %}
+</section>{% endif %}
+<section class="carte"><h2>Ajouter un document</h2>
+<form method="post" class="formulaire">
+{% if est_rh %}<label>Employé<select name="employe_id">{% for e in employes %}<option value="{{e.id}}">{{e.nom}} {{e.prenom}}</option>{% endfor %}</select></label>{% endif %}
+<label>Type<select name="type"><option>Contrat</option><option>CIN</option><option>Diplome</option>
+<option>Certificat medical</option><option>Attestation CNSS</option><option>Autre</option></select></label>
+<label>Nom du document<input name="nom" required placeholder="Ex. Contrat CDI signe 2026"></label>
+<button>Enregistrer dans le coffre</button></form></section>
+<table><tr><th>Employé</th><th>Type</th><th>Document</th><th>Date</th><th>Statut</th></tr>
+{% for d in documents %}<tr><td><strong>{{d.enom}} {{d.prenom}}</strong></td>
+<td><span class="badge ok">{{d.type}}</span></td><td>{{d.nom}}</td><td>{{d.date}}</td><td>{{d.statut}}</td></tr>{% endfor %}
+</table>{% endblock %}

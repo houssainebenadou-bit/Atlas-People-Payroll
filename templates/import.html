@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Données</p><h1>Importer des employés (CSV)</h1>
+<section class="carte">
+<p class="note">Une ligne par employé, colonnes : <strong>nom, prenom, cin, poste, departement, salaire</strong>.
+Les employés importés apparaissent immédiatement partout : paie, organigramme, mobilité, rapport, notifications.</p>
+{% if resultat %}<p class="flash">{{resultat}}</p>{% endif %}
+<form method="post" enctype="multipart/form-data">
+<label>Fichier CSV<input type="file" name="fichier" accept=".csv,.txt"></label>
+<label>Ou collez le contenu ici
+<textarea name="contenu" rows="8" style="width:100%;padding:12px;border:1.5px solid var(--bord);border-radius:11px;font:inherit"
+placeholder="nom,prenom,cin,poste,departement,salaire&#10;Alami,Nadia,GH456789,Comptable,Finance,7500&#10;Rami,Karim,JK567890,Commercial,Ventes,5800"></textarea></label>
+<button>Importer</button></form></section>{% endblock %}

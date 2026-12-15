@@ -1,0 +1,46 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Vue 360°</p><h1>Répertoire complet des employés</h1>
+<p class="note">Toutes les informations de chaque travailleur, au même endroit et toujours à jour.</p>
+<form method="get" class="barre-recherche">
+<input name="q" value="{{q}}" placeholder="Rechercher nom, CIN, poste...">
+<select name="departement"><option value="">Tous les départements</option>
+{% for d in departements %}<option {{ 'selected' if d==dept }}>{{d}}</option>{% endfor %}</select>
+<button>Filtrer</button></form>
+{% for e in fiches %}
+<section class="carte fiche-360">
+<div class="fiche-tete"><div class="avatar">{{e.nom[0]}}{{e.prenom[0]}}</div>
+<div><h2><a href="/employe/{{e.id}}">{{e.nom}} {{e.prenom}}</a></h2>
+<p>{{e.poste}} · {{e.departement}} · {{e.contrat}} · <span class="badge {{ 'ok' if e.statut=='Validee' else 'attente' }}">{{e.statut}}</span></p></div>
+<div class="score-gpec"><strong>{{e.score}}/100</strong><span>Score GPEC</span></div></div>
+<div class="grille-infos">
+<div><span>CIN</span><strong>{{e.cin}}</strong></div>
+<div><span>Naissance</span><strong>{{e.date_naissance or "—"}}</strong></div>
+<div><span>Email</span><strong>{{e.email or "—"}}</strong></div>
+<div><span>Téléphone</span><strong>{{e.telephone or "—"}}</strong></div>
+<div><span>Ville / adresse</span><strong>{{e.ville or "—"}} {{e.adresse or ""}}</strong></div>
+<div><span>Contact urgence</span><strong>{{e.contact_urgence or "—"}}</strong></div>
+<div><span>Embauche</span><strong>{{e.date_embauche or "—"}}</strong></div>
+<div><span>N° CNSS</span><strong>{{e.numero_cnss or "—"}}</strong></div>
+<div><span>Personnes à charge</span><strong>{{e.charges}}</strong></div>
+<div><span>Expérience</span><strong>{{e.experience}} an(s)</strong></div>
+<div><span>Formations</span><strong>{{e.formations}}</strong></div>
+<div><span>Ancienneté</span><strong>{{e.anciennete}} an(s)</strong></div>
+<div><span>Salaire brut</span><strong>{{e.salaire}} DH</strong></div>
+<div><span>Net à payer</span><strong>{{e.net_final}} DH</strong></div>
+<div><span>Primes / heures sup.</span><strong>+{{e.primes}} DH</strong></div>
+<div><span>Avances déduites</span><strong>-{{e.avances}} DH</strong></div>
+<div><span>Absences</span><strong>{{e.absences}} j ({{e.nb_absences}} enregistrement(s))</strong></div>
+<div><span>Congés</span><strong>{{e.nb_conges}} demande(s)</strong></div>
+<div><span>Documents</span><strong>{{e.nb_documents}} au coffre</strong></div>
+<div><span>Pointages</span><strong>{{e.nb_pointages}}</strong></div>
+<div><span>Dernière évaluation</span><strong>{{ e.derniere_eval ~ "/20" if e.derniere_eval is not none else "—" }}</strong></div>
+<div><span>Source fiche</span><strong>{{e.source}}</strong></div>
+</div>
+{% if e.proposition %}<p class="ligne-alerte">🚀 Mobilité proposée : {{e.proposition.poste}} ({{e.proposition.raison}})</p>{% endif %}
+{% if e.formation %}<p class="ligne-alerte">🎓 Formation conseillée : {{e.formation}}</p>{% endif %}
+<p><a class="bouton" href="/employe/{{e.id}}">Fiche détaillée</a>
+<a class="bouton fantome" href="/bulletin/{{e.id}}">Bulletin de paie</a></p>
+</section>
+{% endfor %}
+{% if not fiches %}<p class="note">Aucun employé ne correspond au filtre.</p>{% endif %}
+{% endblock %}

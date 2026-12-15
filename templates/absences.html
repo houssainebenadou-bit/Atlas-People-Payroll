@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block contenu %}
+<p class="surtitre">Temps &amp; présence</p><h1>Absences</h1>
+{% if est_rh %}<section class="carte"><h2>Enregistrer une absence</h2>
+<form method="post" class="formulaire">
+<label>Employé<select name="employe_id">{% for e in employes %}<option value="{{e.id}}">{{e.nom}} {{e.prenom}}</option>{% endfor %}</select></label>
+<label>Date<input type="date" name="date" required></label>
+<label>Nombre de jours<input type="number" name="jours" value="1" min="1"></label>
+<label>Motif<input name="motif"></label>
+<label><input type="checkbox" name="justifiee" style="width:auto"> Absence justifiée (pas de déduction paie)</label>
+<button>Enregistrer</button></form></section>{% endif %}
+<table><tr><th>Employé</th><th>Date</th><th>Jours</th><th>Type</th><th>Motif</th></tr>
+{% for a in absences %}<tr>
+<td><span class="avatar petit">{{a.nom[0]}}{{a.prenom[0]}}</span><strong>{{a.nom}} {{a.prenom}}</strong></td>
+<td>{{a.date}}</td><td>{{a.jours}}</td>
+<td><span class="badge {{ 'ok' if a.justifiee else 'refus' }}">{{ "Justifiée" if a.justifiee else "Non justifiée" }}</span></td>
+<td>{{a.motif}}</td></tr>{% endfor %}</table>{% endblock %}
