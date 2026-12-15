@@ -21,6 +21,8 @@
 <form method="post" action="/recrutement/{{c.id}}/retenir"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input name="cin" placeholder="CIN reel" required size="9">
 <input name="salaire" type="number" min="1" placeholder="Salaire convenu (DH)" required size="10">
+<select name="contrat"><option>CDI</option><option>CDD</option><option>Stage</option><option>Freelance</option></select>
+<input name="date_embauche" type="date">
 <button>Retenir</button></form>
 <form method="post" action="/recrutement/{{c.id}}/refuser"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Refuser</button></form></td>
 </tr>{% endfor %}</table>{% endblock %}

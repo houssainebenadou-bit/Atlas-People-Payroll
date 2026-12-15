@@ -97,6 +97,14 @@ def semer_demo(conn):
                     (nom,email,poste,comp,exp))
     conn.commit()
 
+def nombre(valeur, defaut=0, mini=None, maxi=None):
+    """Convertit une saisie en nombre sans jamais lever d'erreur."""
+    try: n = float(valeur)
+    except (TypeError, ValueError): n = float(defaut)
+    if mini is not None: n = max(n, mini)
+    if maxi is not None: n = min(n, maxi)
+    return n
+
 def mois_courant():
     return date.today().strftime("%Y-%m")
 
@@ -223,12 +231,25 @@ def inscription():
 @app.route("/connexion", methods=["GET","POST"])
 def connexion():
     if request.method == "POST":
+        from datetime import datetime, timedelta
+        email = (request.form.get("email") or "").strip().lower()
         conn = db.connexion()
-        u = db.executer(conn, "SELECT * FROM utilisateurs WHERE email=?",
-                        (request.form["email"].strip().lower(),)).fetchone(); conn.close()
-        if u and check_password_hash(u["mot_de_passe"], request.form["mot_de_passe"]):
+        limite = (datetime.now() - timedelta(minutes=15)).isoformat(timespec="seconds")
+        echecs = db.executer(conn, """SELECT COUNT(*) c FROM tentatives_connexion
+            WHERE email=? AND date>=?""", (email, limite)).fetchone()["c"]
+        if echecs >= 5:
+            conn.close()
+            flash("Trop de tentatives : reessayez dans 15 minutes.", "erreur")
+            return render_template("auth.html", mode="connexion")
+        u = db.executer(conn, "SELECT * FROM utilisateurs WHERE email=?", (email,)).fetchone()
+        if u and check_password_hash(u["mot_de_passe"], request.form.get("mot_de_passe") or ""):
+            db.executer(conn, "DELETE FROM tentatives_connexion WHERE email=?", (email,))
+            conn.commit(); conn.close()
             session["utilisateur"] = {"id": u["id"], "nom": u["nom"], "role": u["role"]}
             return redirect(url_for("accueil"))
+        db.executer(conn, "INSERT INTO tentatives_connexion(email,date) VALUES(?,?)",
+                    (email, datetime.now().isoformat(timespec="seconds")))
+        conn.commit(); conn.close()
         flash("Email ou mot de passe incorrect.", "erreur")
     return render_template("auth.html", mode="connexion")
 
@@ -251,11 +272,11 @@ def saisie():
         if not f["nom"].strip() or not f["prenom"].strip(): flash("Nom et prenom obligatoires.", "erreur")
         elif not CIN_RE.match(cin): flash("CIN invalide (ex. AB123456).", "erreur")
         elif f.get("email") and not EMAIL_RE.match(f["email"]): flash("Email invalide.", "erreur")
-        elif est_rh and float(f.get("salaire") or 0) < 0: flash("Salaire negatif impossible.", "erreur")
+        elif est_rh and nombre(f.get("salaire")) < 0: flash("Salaire negatif impossible.", "erreur")
         else:
             valeurs = [f["nom"].strip(), f["prenom"].strip(), cin, f.get("date_naissance") or None,
                        f.get("email",""), f.get("telephone",""), f.get("adresse",""),
-                       f.get("contact_urgence",""), int(f.get("charges") or 0)]
+                       f.get("contact_urgence",""), int(nombre(f.get("charges"), 0, 0, 6))]
             try:
                 if est_rh:
                     db.executer(conn, """INSERT INTO employes(nom,prenom,cin,date_naissance,email,telephone,
@@ -263,9 +284,9 @@ def saisie():
                         competences,experience,formations,anciennete,statut,source)
                         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'Validee','RH')""",
                         valeurs + [f.get("poste",""), f.get("departement",""), f.get("contrat","CDI"),
-                        f.get("date_embauche") or None, float(f.get("salaire") or 0), f.get("cnss",""),
-                        int(f.get("competences") or 0), int(f.get("experience") or 0),
-                        int(f.get("formations") or 0), int(f.get("anciennete") or 0)])
+                        f.get("date_embauche") or None, nombre(f.get("salaire"), 0, 0), f.get("cnss",""),
+                        int(nombre(f.get("competences"), 0, 0, 100)), int(nombre(f.get("experience"), 0, 0, 60)),
+                        int(nombre(f.get("formations"), 0, 0, 50)), int(nombre(f.get("anciennete"), 0, 0, 60))])
                 elif ma_fiche:
                     db.executer(conn, """UPDATE employes SET nom=?,prenom=?,cin=?,date_naissance=?,email=?,
                         telephone=?,adresse=?,contact_urgence=?,charges=?,statut='En attente RH'
@@ -374,7 +395,7 @@ def absences():
     if request.method == "POST" and est_rh:
         f = request.form
         db.executer(conn, "INSERT INTO absences(employe_id,date,jours,justifiee,motif) VALUES(?,?,?,?,?)",
-                    (int(f["employe_id"]), f["date"], int(f.get("jours") or 1),
+                    (int(f["employe_id"]), f["date"], int(nombre(f.get("jours"), 1, 1, 31)),
                      1 if f.get("justifiee") else 0, f.get("motif","")))
         conn.commit(); flash("Absence enregistree (deduite de la paie du mois si non justifiee).", "ok")
         conn.close(); return redirect(url_for("absences"))
@@ -493,7 +514,7 @@ def evaluations():
     u, est_rh = utilisateur(), utilisateur()["role"] in ("admin","rh")
     conn = db.connexion()
     if request.method == "POST" and est_rh:
-        f = request.form; note = float(f["note"])
+        f = request.form; note = nombre(f.get("note"), 0, 0, 5)
         db.executer(conn, "INSERT INTO evaluations(employe_id,annee,note,commentaire) VALUES(?,?,?,?)",
                     (int(f["employe_id"]), int(f.get("annee") or 2026), note, f.get("commentaire","")))
         db.executer(conn, "UPDATE employes SET competences=? WHERE id=?",
@@ -547,7 +568,7 @@ def recrutement():
         f = request.form
         db.executer(conn, "INSERT INTO candidats(nom,email,poste_vise,competences,experience) VALUES(?,?,?,?,?)",
                     (f["nom"], f.get("email",""), f["poste_vise"],
-                     int(f.get("competences") or 0), int(f.get("experience") or 0)))
+                     int(nombre(f.get("competences"), 0, 0, 100)), int(nombre(f.get("experience"), 0, 0, 60))))
         journaliser(conn, f"Nouveau candidat : {f['nom']} ({f['poste_vise']})")
         conn.commit(); flash("Candidat ajoute, classement mis a jour.", "ok")
         conn.close(); return redirect(url_for("recrutement"))
@@ -574,6 +595,11 @@ def action_candidat(id, action):
             cin = (request.form.get("cin") or "").strip().upper()
             try: salaire = float(request.form.get("salaire") or 0)
             except ValueError: salaire = 0
+            contrat = request.form.get("contrat") or "CDI"
+            date_embauche = request.form.get("date_embauche") or date.today().isoformat()
+            try: date.fromisoformat(date_embauche)
+            except ValueError: date_embauche = date.today().isoformat()
+            if contrat not in ("CDI", "CDD", "Stage", "Freelance"): contrat = "CDI"
             if not re.fullmatch(r"[A-Z]{1,2}[0-9]{5,7}", cin) or salaire <= 0:
                 flash("Pour retenir un candidat, saisissez son vrai CIN et le salaire convenu.", "erreur")
                 conn.close(); return redirect(url_for("recrutement"))
@@ -581,11 +607,11 @@ def action_candidat(id, action):
                      "Developpeur":"Informatique","Assistant administratif":"Administration"}
             try:
                 db.executer(conn, """INSERT INTO employes(nom,prenom,cin,email,poste,departement,
-                    contrat,salaire,competences,experience,statut,source)
-                    VALUES(?,?,?,?,?,?,'CDI',?,?,?,'Validee','Recrutement')""",
+                    contrat,date_embauche,salaire,competences,experience,statut,source)
+                    VALUES(?,?,?,?,?,?,?,?,?,?,?,'Validee','Recrutement')""",
                     (parties[0], parties[1] if len(parties)>1 else "", cin, c["email"],
                      c["poste_vise"], depts.get(c["poste_vise"],"General"),
-                     salaire, c["competences"], c["experience"]))
+                     contrat, date_embauche, salaire, c["competences"], c["experience"]))
                 journaliser(conn, f"Candidat retenu devenu employe : {c['nom']} ({c['poste_vise']})")
                 flash("Candidat retenu : fiche employe creee, visible partout (paie, organigramme, mobilite).", "ok")
             except Exception:

@@ -17,6 +17,9 @@ def impot_revenu(base):
     return impot
 
 def calculer_paie(salaire, charges=0, absences=0):
+    salaire = max(float(salaire or 0), 0)
+    charges = max(0, min(int(charges or 0), 6))
+    absences = max(0, min(float(absences or 0), 26))
     brut = salaire - salaire / 26 * absences
     cnss = min(brut, 6000) * 0.0448
     amo = brut * 0.0226
