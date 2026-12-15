@@ -203,13 +203,17 @@ def accueil():
 @app.route("/inscription", methods=["GET","POST"])
 def inscription():
     if request.method == "POST":
-        nom, email = request.form["nom"].strip(), request.form["email"].strip().lower()
-        if not EMAIL_RE.match(email): flash("Email invalide.", "erreur")
+        nom = (request.form.get("nom") or "").strip()
+        email = (request.form.get("email") or "").strip().lower()
+        mot_de_passe = request.form.get("mot_de_passe") or ""
+        if len(nom) < 2: flash("Nom trop court.", "erreur")
+        elif not EMAIL_RE.match(email): flash("Email invalide.", "erreur")
+        elif len(mot_de_passe) < 8: flash("Mot de passe trop court : 8 caracteres minimum.", "erreur")
         else:
             conn = db.connexion()
             try:
                 db.executer(conn, "INSERT INTO utilisateurs(nom,email,mot_de_passe,role) VALUES(?,?,?,'employe')",
-                            (nom, email, generate_password_hash(request.form["mot_de_passe"])))
+                            (nom, email, generate_password_hash(mot_de_passe)))
                 conn.commit(); flash("Compte employe cree, connectez-vous.", "ok")
                 return redirect(url_for("connexion"))
             except Exception: flash("Cet email existe deja.", "erreur")
@@ -733,7 +737,17 @@ def avances():
         if not employe_id: flash("Completez d'abord votre fiche employe.", "erreur")
         else:
             emp = db.executer(conn, "SELECT salaire FROM employes WHERE id=?", (employe_id,)).fetchone()
-            montant = float(f["montant"])
+            try: montant = float(f.get("montant") or 0)
+            except ValueError: montant = 0
+            if not emp:
+                flash("Employe introuvable.", "erreur"); conn.close()
+                return redirect(url_for("avances"))
+            deja = db.executer(conn, """SELECT COALESCE(SUM(montant),0) s FROM avances
+                WHERE employe_id=? AND mois=? AND statut IN ('En attente','Approuvee')""",
+                (employe_id, mois_courant())).fetchone()["s"] or 0
+            if montant > 0 and deja + montant > (emp["salaire"] or 0):
+                flash(f"Avances du mois plafonnees au salaire : deja {deja:.0f} DH demandees.", "erreur")
+                conn.close(); return redirect(url_for("avances"))
             if montant <= 0:
                 flash("Montant invalide : il doit etre positif.", "erreur"); conn.close()
                 return redirect(url_for("avances"))
