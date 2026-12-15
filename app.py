@@ -1,7 +1,7 @@
 """Atlas People Payroll - HTML/CSS/JavaScript + Python (Flask) + PostgreSQL/SQL.
 Espace de saisie employe/RH, paie marocaine, anomalies et score GPEC (moteur.py).
 """
-import csv, hmac, io, math, os, re, secrets
+import base64, csv, hmac, io, math, os, re, secrets
 from datetime import date
 from functools import wraps
 from flask import Flask, Response, abort, flash, redirect, render_template, request, session, url_for
@@ -177,6 +177,15 @@ def conges_en_attente():
     conn = db.connexion()
     n = db.executer(conn, "SELECT COUNT(*) c FROM conges WHERE statut='En attente'").fetchone()["c"]
     conn.close(); return n
+
+@app.route("/captures/<nom>.jpg")
+def capture(nom):
+    """Captures du README servies par l'application (voir captures.py)."""
+    from captures import CAPTURES
+    if nom not in CAPTURES:
+        abort(404)
+    return Response(base64.b64decode(CAPTURES[nom]), mimetype="image/jpeg",
+                    headers={"Cache-Control": "public, max-age=86400"})
 
 @app.route("/")
 def vitrine():
