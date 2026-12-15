@@ -4,9 +4,9 @@ Application de gestion des salariés pour une PME marocaine : saisie des
 informations par l'employé ou le RH, validation RH, paie marocaine
 (CNSS, AMO, IR), détection d'anomalies et score GPEC.
 
-![Tableau de bord](screenshots/2-tableau-de-bord.png)
+![Tableau de bord](https://atlas-people-payroll-demo.vercel.app/static/capture-dashboard.png)
 
-![Paie et analyse](screenshots/5-paie-analyse.png)
+![Paie et analyse](https://atlas-people-payroll-demo.vercel.app/static/capture-paie.png)
 
 - **Congés** : demande par l'employé, approbation/refus par le RH
 - **Absences** : enregistrement RH, déduction automatique de la paie si non justifiée
