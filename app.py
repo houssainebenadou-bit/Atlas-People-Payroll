@@ -567,16 +567,21 @@ def action_candidat(id, action):
             parties = c["nom"].split(" ", 1)
             salaires = {"Comptable":7000,"Commercial":6000,"Responsable RH":10000,
                         "Developpeur":11000,"Assistant administratif":5000}
+            cin = (request.form.get("cin") or "").strip().upper()
+            try: salaire = float(request.form.get("salaire") or 0)
+            except ValueError: salaire = 0
+            if not re.fullmatch(r"[A-Z]{1,2}[0-9]{5,7}", cin) or salaire <= 0:
+                flash("Pour retenir un candidat, saisissez son vrai CIN et le salaire convenu.", "erreur")
+                conn.close(); return redirect(url_for("recrutement"))
             depts = {"Comptable":"Finance","Commercial":"Ventes","Responsable RH":"RH",
                      "Developpeur":"Informatique","Assistant administratif":"Administration"}
-            cin = "RC" + str(100000 + id)
             try:
                 db.executer(conn, """INSERT INTO employes(nom,prenom,cin,email,poste,departement,
                     contrat,salaire,competences,experience,statut,source)
                     VALUES(?,?,?,?,?,?,'CDI',?,?,?,'Validee','Recrutement')""",
                     (parties[0], parties[1] if len(parties)>1 else "", cin, c["email"],
                      c["poste_vise"], depts.get(c["poste_vise"],"General"),
-                     salaires.get(c["poste_vise"],6000), c["competences"], c["experience"]))
+                     salaire, c["competences"], c["experience"]))
                 journaliser(conn, f"Candidat retenu devenu employe : {c['nom']} ({c['poste_vise']})")
                 flash("Candidat retenu : fiche employe creee, visible partout (paie, organigramme, mobilite).", "ok")
             except Exception:
@@ -778,7 +783,13 @@ def simulation():
             alertes.append(f"{e['nom']} {e['prenom']} : contrat CDD - verifier la date de fin et le renouvellement.")
     resultat = None
     if request.method == "POST":
-        nb, salaire = int(request.form["nombre"]), float(request.form["salaire"])
+        try:
+            nb, salaire = int(request.form["nombre"]), float(request.form["salaire"])
+        except (TypeError, ValueError):
+            nb, salaire = 0, 0
+        if nb <= 0 or nb > 1000 or salaire <= 0 or salaire > 500000:
+            flash("Valeurs invalides : nombre entre 1 et 1000, salaire positif.", "erreur")
+            return redirect(url_for("simulation"))
         net_un = calculer_paie(salaire, 0, 0)["net"]
         resultat = {"nb": nb, "salaire": salaire, "net_un": net_un,
             "nouvelle_masse": round(total + nb * net_un, 2),
@@ -807,6 +818,10 @@ def documents():
                     flash("Format refuse : PDF, PNG ou JPG uniquement.", "erreur")
                     conn.close(); return redirect(url_for("documents"))
                 contenu = fichier.read()
+                signatures = {"pdf": b"%PDF", "png": b"\x89PNG", "jpg": b"\xff\xd8\xff", "jpeg": b"\xff\xd8\xff"}
+                if not contenu.startswith(signatures[ext]):
+                    flash("Fichier refuse : le contenu ne correspond pas au format annonce.", "erreur")
+                    conn.close(); return redirect(url_for("documents"))
                 if len(contenu) > 2 * 1024 * 1024:
                     flash("Fichier trop lourd : 2 Mo maximum.", "erreur")
                     conn.close(); return redirect(url_for("documents"))
