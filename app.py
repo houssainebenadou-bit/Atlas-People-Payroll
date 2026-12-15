@@ -23,6 +23,7 @@ app.config.update(
     SESSION_COOKIE_SECURE=_PRODUCTION or os.environ.get("ATLAS_COOKIE_SECURE") == "1",
 )
 DEMO = os.environ.get("ATLAS_DEMO") == "1"
+app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024  # documents : 2 Mo max par fichier
 
 def jeton_csrf():
     if "_csrf" not in session:
@@ -170,7 +171,7 @@ def conges_en_attente():
 
 @app.route("/")
 def vitrine():
-    if session.get("utilisateur_id"):
+    if session.get("utilisateur"):
         return redirect(url_for("accueil"))
     return render_template("vitrine.html")
 
@@ -422,11 +423,16 @@ def action_mobilite(id, action):
     poste = request.form.get("poste_propose","")
     conn = db.connexion()
     if action == "approuver":
-        db.executer(conn, "UPDATE employes SET poste=?, salaire=ROUND(salaire*1.10,2) WHERE id=?", (poste, id))
+        emp = db.executer(conn, "SELECT salaire FROM employes WHERE id=?", (id,)).fetchone()
+        nouveau = round((emp["salaire"] or 0) * 1.10, 2) if emp else 0
+        db.executer(conn, "UPDATE employes SET poste=?, salaire=? WHERE id=?", (poste, nouveau, id))
         journaliser(conn, f"Mobilite employe #{id} -> {poste} (+10 % salaire)")
         flash("Mobilite approuvee : nouveau poste et +10 % de salaire.", "ok")
     elif action == "refuser":
-        db.executer(conn, "INSERT OR IGNORE INTO mobilite_refusee(employe_id,poste_propose) VALUES(?,?)", (id, poste))
+        deja = db.executer(conn, "SELECT 1 FROM mobilite_refusee WHERE employe_id=? AND poste_propose=?",
+                           (id, poste)).fetchone()
+        if not deja:
+            db.executer(conn, "INSERT INTO mobilite_refusee(employe_id,poste_propose) VALUES(?,?)", (id, poste))
         flash("Proposition refusee.", "ok")
     conn.commit(); conn.close(); return redirect(url_for("mobilite"))
 
@@ -620,11 +626,15 @@ def organigramme():
 @connexion_requise
 def calendrier():
     from datetime import date
+    u = utilisateur()
+    filtre, params = "", ()
+    if u["role"] not in ("admin", "rh"):  # un employe ne voit que ses propres conges/absences
+        filtre, params = " WHERE e.utilisateur_id=?", (u["id"],)
     conn = db.connexion()
-    conges = [dict(r) for r in db.executer(conn, """SELECT c.*, e.nom, e.prenom FROM conges c
-        JOIN employes e ON e.id=c.employe_id ORDER BY c.debut""").fetchall()]
-    absences = [dict(r) for r in db.executer(conn, """SELECT a.*, e.nom, e.prenom FROM absences a
-        JOIN employes e ON e.id=a.employe_id ORDER BY a.date""").fetchall()]
+    conges = [dict(r) for r in db.executer(conn, f"""SELECT c.*, e.nom, e.prenom FROM conges c
+        JOIN employes e ON e.id=c.employe_id{filtre} ORDER BY c.debut""", params).fetchall()]
+    absences = [dict(r) for r in db.executer(conn, f"""SELECT a.*, e.nom, e.prenom FROM absences a
+        JOIN employes e ON e.id=a.employe_id{filtre} ORDER BY a.date""", params).fetchall()]
     conn.close()
     def parse(v):
         try: return date.fromisoformat(str(v)[:10])
@@ -690,6 +700,9 @@ def supplements():
     conn = db.connexion()
     if request.method == "POST":
         f = request.form
+        if float(f.get("montant") or 0) <= 0:
+            flash("Montant invalide : il doit etre positif.", "erreur"); conn.close()
+            return redirect(url_for("supplements"))
         db.executer(conn, "INSERT INTO supplements(employe_id,type,montant,motif,mois) VALUES(?,?,?,?,?)",
                     (int(f["employe_id"]), f["type"], float(f["montant"]), f.get("motif",""), mois_courant()))
         journaliser(conn, f"Supplement {f['type']} +{f['montant']} DH employe #{f['employe_id']}")
@@ -716,6 +729,9 @@ def avances():
         else:
             emp = db.executer(conn, "SELECT salaire FROM employes WHERE id=?", (employe_id,)).fetchone()
             montant = float(f["montant"])
+            if montant <= 0:
+                flash("Montant invalide : il doit etre positif.", "erreur"); conn.close()
+                return redirect(url_for("avances"))
             if montant > emp["salaire"] * 0.5:
                 flash(f"Attention : avance superieure a 50 % du salaire ({emp['salaire']:.0f} DH). Demande envoyee quand meme.", "erreur")
             db.executer(conn, "INSERT INTO avances(employe_id,montant,raison,mois) VALUES(?,?,?,?)",
@@ -748,14 +764,13 @@ def action_avance(id, action):
 @rh_requis
 def simulation():
     conn = db.connexion()
-    for r in db.executer(conn, """SELECT a.montant, e.nom, e.prenom FROM avances a
-            JOIN employes e ON e.id=a.employe_id WHERE a.statut='En attente'""").fetchall():
-        items.append({"texte": f"Avance demandee par {r['nom']} {r['prenom']} ({r['montant']} DH)",
-                      "lien": "/avances"})
+    avances_attente = db.executer(conn, """SELECT a.montant, e.nom, e.prenom FROM avances a
+            JOIN employes e ON e.id=a.employe_id WHERE a.statut='En attente'""").fetchall()
     employes = [dict(r) for r in db.executer(conn, "SELECT * FROM employes WHERE statut='Validee'").fetchall()]
     total = sum(paie_complete(conn, e)["net_final"] for e in employes)
     conn.close()
-    alertes = []
+    alertes = [f"Avance en attente : {r['nom']} {r['prenom']} ({r['montant']} DH) - a traiter dans Avances."
+               for r in avances_attente]
     for e in employes:
         if e["anciennete"] in (1, 5, 10):
             alertes.append(f"{e['nom']} {e['prenom']} : {e['anciennete']} an(s) d'anciennete - a celebrer / revoir le salaire.")
@@ -784,27 +799,57 @@ def documents():
             r = db.executer(conn, "SELECT id FROM employes WHERE utilisateur_id=?", (u["id"],)).fetchone()
             employe_id = r["id"] if r else None
         if employe_id:
-            db.executer(conn, "INSERT INTO documents(employe_id,type,nom) VALUES(?,?,?)",
-                        (employe_id, f["type"], f["nom"]))
+            fichier = request.files.get("fichier")
+            contenu, fichier_nom, mime, taille = None, "", "", 0
+            if fichier and fichier.filename:
+                ext = fichier.filename.rsplit(".", 1)[-1].lower() if "." in fichier.filename else ""
+                if ext not in ("pdf", "png", "jpg", "jpeg"):
+                    flash("Format refuse : PDF, PNG ou JPG uniquement.", "erreur")
+                    conn.close(); return redirect(url_for("documents"))
+                contenu = fichier.read()
+                if len(contenu) > 2 * 1024 * 1024:
+                    flash("Fichier trop lourd : 2 Mo maximum.", "erreur")
+                    conn.close(); return redirect(url_for("documents"))
+                fichier_nom = re.sub(r"[^A-Za-z0-9._-]", "_", fichier.filename)
+                mime = fichier.mimetype or "application/octet-stream"
+                taille = len(contenu)
+            db.executer(conn, """INSERT INTO documents(employe_id,type,nom,fichier_nom,mime,taille,contenu)
+                        VALUES(?,?,?,?,?,?,?)""",
+                        (employe_id, f["type"], f["nom"], fichier_nom, mime, taille, contenu))
             journaliser(conn, f"Document ajoute : {f['type']} - {f['nom']} (employe #{employe_id})")
             conn.commit(); flash("Document enregistre dans le coffre.", "ok")
             conn.close(); return redirect(url_for("documents"))
         flash("Completez d'abord votre fiche employe.", "erreur")
     if est_rh:
-        lignes = [dict(r) for r in db.executer(conn, """SELECT d.*, e.nom AS enom, e.prenom FROM documents d
+        lignes = [dict(r) for r in db.executer(conn, """SELECT d.id,d.employe_id,d.type,d.nom,d.date,d.statut,d.fichier_nom,d.taille, e.nom AS enom, e.prenom FROM documents d
             JOIN employes e ON e.id=d.employe_id ORDER BY d.id DESC""").fetchall()]
         employes = [dict(r) for r in db.executer(conn, "SELECT id,nom,prenom FROM employes ORDER BY nom").fetchall()]
         # dossiers incomplets : employes sans contrat
         sans_contrat = [dict(r) for r in db.executer(conn, """SELECT nom, prenom FROM employes
             WHERE statut='Validee' AND id NOT IN (SELECT employe_id FROM documents WHERE type='Contrat')""").fetchall()]
     else:
-        lignes = [dict(r) for r in db.executer(conn, """SELECT d.*, e.nom AS enom, e.prenom FROM documents d
+        lignes = [dict(r) for r in db.executer(conn, """SELECT d.id,d.employe_id,d.type,d.nom,d.date,d.statut,d.fichier_nom,d.taille, e.nom AS enom, e.prenom FROM documents d
             JOIN employes e ON e.id=d.employe_id WHERE e.utilisateur_id=? ORDER BY d.id DESC""", (u["id"],)).fetchall()]
         employes, sans_contrat = [], []
     conn.close()
     return render_template("documents.html", u=u, est_rh=est_rh, documents=lignes,
         employes=employes, sans_contrat=sans_contrat)
 
+
+@app.route("/documents/<int:id>/telecharger")
+@connexion_requise
+def telecharger_document(id):
+    u = utilisateur()
+    conn = db.connexion()
+    doc = db.executer(conn, """SELECT d.*, e.utilisateur_id FROM documents d
+        JOIN employes e ON e.id=d.employe_id WHERE d.id=?""", (id,)).fetchone()
+    conn.close()
+    if not doc or not doc["contenu"]:
+        abort(404)
+    if u["role"] not in ("admin", "rh") and doc["utilisateur_id"] != u["id"]:
+        abort(403)
+    return Response(bytes(doc["contenu"]), mimetype=doc["mime"] or "application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{doc["fichier_nom"] or "document"}"'})
 
 @app.route("/employe/<int:id>")
 @connexion_requise
@@ -820,7 +865,7 @@ def fiche_employe(id):
     absences = [dict(x) for x in db.executer(conn, "SELECT * FROM absences WHERE employe_id=? ORDER BY date DESC", (id,)).fetchall()]
     evaluations = [dict(x) for x in db.executer(conn, "SELECT * FROM evaluations WHERE employe_id=? ORDER BY annee DESC", (id,)).fetchall()]
     augmentations = [dict(x) for x in db.executer(conn, "SELECT * FROM demandes_augmentation WHERE employe_id=? ORDER BY id DESC", (id,)).fetchall()]
-    documents_emp = [dict(x) for x in db.executer(conn, "SELECT * FROM documents WHERE employe_id=? ORDER BY id DESC", (id,)).fetchall()]
+    documents_emp = [dict(x) for x in db.executer(conn, "SELECT id,employe_id,type,nom,date,statut,fichier_nom,taille FROM documents WHERE employe_id=? ORDER BY id DESC", (id,)).fetchall()]
     paie = paie_complete(conn, e); conn.close()
     return render_template("fiche.html", u=u, e=e, conges=conges, absences=absences,
         evaluations=evaluations, augmentations=augmentations, documents_emp=documents_emp,

@@ -49,4 +49,5 @@ CREATE TABLE IF NOT EXISTS avances (
 
 CREATE TABLE IF NOT EXISTS documents (
   id SERIAL PRIMARY KEY, employe_id INTEGER REFERENCES employes(id),
-  type TEXT, nom TEXT, date TIMESTAMP DEFAULT NOW(), statut TEXT DEFAULT 'Recu');
+  type TEXT, nom TEXT, date TIMESTAMP DEFAULT NOW(), statut TEXT DEFAULT 'Recu',
+  fichier_nom TEXT DEFAULT '', mime TEXT DEFAULT '', taille INTEGER DEFAULT 0, contenu BYTEA);

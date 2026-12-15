@@ -37,7 +37,7 @@ informations par l'employé ou le RH, validation RH, paie marocaine
 - **Avances sur salaire** avec alerte 50 % et déduction automatique
 - **Alertes ancienneté/contrats** et **simulation de recrutement** (impact masse salariale)
 
-- **Coffre de documents** par employé avec alerte dossiers incomplets (contrat manquant)
+- **Coffre de documents** par employé : téléversement réel (PDF/PNG/JPG, 2 Mo max, stocké en base), téléchargement réservé au RH et à l'employé concerné, alerte dossiers incomplets (contrat manquant)
 
 - **Page vitrine publique** de présentation avant connexion
 

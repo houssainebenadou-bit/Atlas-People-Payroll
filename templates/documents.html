@@ -4,13 +4,14 @@
 {% for e in sans_contrat %}<p>📁 {{e.nom}} {{e.prenom}} : contrat manquant dans le coffre.</p>{% endfor %}
 </section>{% endif %}
 <section class="carte"><h2>Ajouter un document</h2>
-<form method="post" class="formulaire"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<form method="post" enctype="multipart/form-data" class="formulaire"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 {% if est_rh %}<label>Employé<select name="employe_id">{% for e in employes %}<option value="{{e.id}}">{{e.nom}} {{e.prenom}}</option>{% endfor %}</select></label>{% endif %}
 <label>Type<select name="type"><option>Contrat</option><option>CIN</option><option>Diplome</option>
 <option>Certificat medical</option><option>Attestation CNSS</option><option>Autre</option></select></label>
 <label>Nom du document<input name="nom" required placeholder="Ex. Contrat CDI signe 2026"></label>
+<label>Fichier (PDF, PNG ou JPG, 2 Mo max)<input type="file" name="fichier" accept=".pdf,.png,.jpg,.jpeg"></label>
 <button>Enregistrer dans le coffre</button></form></section>
-<table><tr><th>Employé</th><th>Type</th><th>Document</th><th>Date</th><th>Statut</th></tr>
+<table><tr><th>Employé</th><th>Type</th><th>Document</th><th>Date</th><th>Statut</th><th>Fichier</th></tr>
 {% for d in documents %}<tr><td><strong>{{d.enom}} {{d.prenom}}</strong></td>
-<td><span class="badge ok">{{d.type}}</span></td><td>{{d.nom}}</td><td>{{d.date}}</td><td>{{d.statut}}</td></tr>{% endfor %}
+<td><span class="badge ok">{{d.type}}</span></td><td>{{d.nom}}</td><td>{{d.date}}</td><td>{{d.statut}}</td><td>{% if d.taille %}<a href="/documents/{{d.id}}/telecharger">⬇ {{d.fichier_nom}} ({{(d.taille/1024)|round(0)}} Ko)</a>{% else %}—{% endif %}</td></tr>{% endfor %}
 </table>{% endblock %}

@@ -63,7 +63,8 @@ CREATE TABLE IF NOT EXISTS avances (
   montant REAL, raison TEXT, statut TEXT DEFAULT 'En attente', mois TEXT);
 CREATE TABLE IF NOT EXISTS documents (
   id INTEGER PRIMARY KEY AUTOINCREMENT, employe_id INTEGER,
-  type TEXT, nom TEXT, date TEXT DEFAULT CURRENT_TIMESTAMP, statut TEXT DEFAULT 'Recu');
+  type TEXT, nom TEXT, date TEXT DEFAULT CURRENT_TIMESTAMP, statut TEXT DEFAULT 'Recu',
+  fichier_nom TEXT DEFAULT '', mime TEXT DEFAULT '', taille INTEGER DEFAULT 0, contenu BLOB);
 CREATE TABLE IF NOT EXISTS conges (
   id INTEGER PRIMARY KEY AUTOINCREMENT, employe_id INTEGER,
   debut TEXT, fin TEXT, motif TEXT, statut TEXT DEFAULT 'En attente');
@@ -84,15 +85,29 @@ def _migrer_mois(conn, postgres=False):
         conn.execute(f"UPDATE {table} SET mois={marque} WHERE mois IS NULL", (mois,))
     conn.commit()
 
+def _migrer_documents(conn, postgres=False):
+    """Ajoute le stockage de fichier (contenu binaire) aux anciennes bases."""
+    for colonne, type_sql in (("fichier_nom", "TEXT DEFAULT ''"), ("mime", "TEXT DEFAULT ''"),
+                              ("taille", "INTEGER DEFAULT 0"),
+                              ("contenu", "BYTEA" if postgres else "BLOB")):
+        try:
+            if postgres:
+                conn.execute(f"ALTER TABLE documents ADD COLUMN IF NOT EXISTS {colonne} {type_sql}")
+            else:
+                conn.execute(f"ALTER TABLE documents ADD COLUMN {colonne} {type_sql}")
+        except Exception:
+            conn.rollback()
+    conn.commit()
+
 def initialiser():
     conn = connexion()
     if DATABASE_URL.startswith("postgres"):
         schema_pg = (SCHEMA.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
-                           .replace("REAL", "DOUBLE PRECISION"))
+                           .replace("REAL", "DOUBLE PRECISION").replace("BLOB", "BYTEA"))
         for instruction in schema_pg.split(";"):
             if instruction.strip():
                 conn.execute(instruction)
-        conn.commit(); _migrer_mois(conn, postgres=True)
+        conn.commit(); _migrer_mois(conn, postgres=True); _migrer_documents(conn, postgres=True)
         return conn
-    conn.executescript(SCHEMA); conn.commit(); _migrer_mois(conn)
+    conn.executescript(SCHEMA); conn.commit(); _migrer_mois(conn); _migrer_documents(conn)
     return conn
