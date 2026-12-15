@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block contenu %}
 <p class="surtitre">Temps &amp; présence</p><h1>Absences</h1>
 {% if est_rh %}<section class="carte"><h2>Enregistrer une absence</h2>
-<form method="post" class="formulaire">
+<form method="post" class="formulaire"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Employé<select name="employe_id">{% for e in employes %}<option value="{{e.id}}">{{e.nom}} {{e.prenom}}</option>{% endfor %}</select></label>
 <label>Date<input type="date" name="date" required></label>
 <label>Nombre de jours<input type="number" name="jours" value="1" min="1"></label>

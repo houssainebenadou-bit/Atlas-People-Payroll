@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block contenu %}
 <p class="surtitre">Rémunération</p><h1>Demandes d'augmentation</h1>
 <section class="carte"><h2>{{ "Nouvelle demande (RH)" if est_rh else "Demander une augmentation" }}</h2>
-<form method="post" class="formulaire">
+<form method="post" class="formulaire"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 {% if est_rh %}<label>Employé<select name="employe_id">{% for e in employes %}<option value="{{e.id}}">{{e.nom}} {{e.prenom}}</option>{% endfor %}</select></label>{% endif %}
 <label>Montant demandé (DH / mois)<input type="number" name="montant" min="1" required></label>
 <label>Raison<input name="raison" placeholder="Ex. objectifs dépassés"></label>
@@ -13,6 +13,6 @@
 <td>Net {{d.impact.nouveau_net}} DH (+{{d.impact.delta_net}}) · Masse {{d.impact.nouvelle_masse}} DH</td>
 <td><span class="badge {{ 'ok' if d.statut=='Approuvee' else 'attente' if d.statut=='En attente' else 'refus' }}">{{d.statut}}</span></td>
 {% if est_rh %}<td class="actions">
-<form method="post" action="/augmentations/{{d.id}}/approuver"><button>Approuver</button></form>
-<form method="post" action="/augmentations/{{d.id}}/refuser"><button>Refuser</button></form></td>{% endif %}
+<form method="post" action="/augmentations/{{d.id}}/approuver"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Approuver</button></form>
+<form method="post" action="/augmentations/{{d.id}}/refuser"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Refuser</button></form></td>{% endif %}
 </tr>{% endfor %}</table>{% endblock %}

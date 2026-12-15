@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block contenu %}
 <p class="surtitre">Temps &amp; présence</p><h1>Congés</h1>
 <section class="carte"><h2>{{ "Nouvelle demande (RH)" if est_rh else "Demander un congé" }}</h2>
-<form method="post" class="formulaire">
+<form method="post" class="formulaire"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 {% if est_rh %}<label>Employé<select name="employe_id">{% for e in employes %}<option value="{{e.id}}">{{e.nom}} {{e.prenom}}</option>{% endfor %}</select></label>{% endif %}
 <label>Du<input type="date" name="debut" required></label>
 <label>Au<input type="date" name="fin" required></label>
@@ -13,6 +13,6 @@
 <td>{{c.debut}}</td><td>{{c.fin}}</td><td>{{c.motif}}</td>
 <td><span class="badge {{ 'ok' if c.statut=='Approuve' else 'attente' if c.statut=='En attente' else 'refus' }}">{{c.statut}}</span></td>
 {% if est_rh %}<td class="actions">
-<form method="post" action="/conges/{{c.id}}/approuver"><button>Approuver</button></form>
-<form method="post" action="/conges/{{c.id}}/refuser"><button>Refuser</button></form></td>{% endif %}
+<form method="post" action="/conges/{{c.id}}/approuver"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Approuver</button></form>
+<form method="post" action="/conges/{{c.id}}/refuser"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Refuser</button></form></td>{% endif %}
 </tr>{% endfor %}</table>{% endblock %}

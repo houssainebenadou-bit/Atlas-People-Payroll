@@ -1,16 +1,45 @@
 """Atlas People Payroll - HTML/CSS/JavaScript + Python (Flask) + PostgreSQL/SQL.
 Espace de saisie employe/RH, paie marocaine, anomalies et score GPEC (moteur.py).
 """
-import csv, io, os, re
+import csv, hmac, io, os, re, secrets
+from datetime import date
 from functools import wraps
-from flask import Flask, Response, flash, redirect, render_template, request, session, url_for
+from flask import Flask, Response, abort, flash, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash, generate_password_hash
 import db
 from moteur import (calculer_paie, detecter_anomalies, impact_augmentation, plan_formation,
                     prevision_masse_salariale, proposer_poste, risque_depart, score_candidat, score_gpec)
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY", "dev-secret-a-changer")
+_PRODUCTION = bool(os.environ.get("VERCEL")) or os.environ.get("ATLAS_ENV") == "production"
+_SECRET = os.environ.get("SECRET_KEY")
+if _PRODUCTION and not _SECRET:
+    raise RuntimeError("SECRET_KEY manquante : definissez-la dans les variables "
+                       "d'environnement avant de demarrer en production.")
+app.secret_key = _SECRET or "dev-local-uniquement-jamais-en-production"
+app.config.update(
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+    SESSION_COOKIE_SECURE=_PRODUCTION or os.environ.get("ATLAS_COOKIE_SECURE") == "1",
+)
+DEMO = os.environ.get("ATLAS_DEMO") == "1"
+
+def jeton_csrf():
+    if "_csrf" not in session:
+        session["_csrf"] = secrets.token_urlsafe(32)
+    return session["_csrf"]
+
+@app.context_processor
+def injecter_csrf_demo():
+    return {"csrf_token": jeton_csrf, "demo": DEMO}
+
+@app.before_request
+def verifier_csrf():
+    if request.method == "POST":
+        attendu = session.get("_csrf", "")
+        recu = request.form.get("csrf_token") or request.headers.get("X-CSRFToken", "")
+        if not attendu or not hmac.compare_digest(attendu, recu):
+            abort(403)
 CIN_RE = re.compile(r"^[A-Za-z]{1,2}\d{5,6}$")
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
@@ -34,6 +63,8 @@ def rh_requis(f):
     return wrapper
 
 def semer_demo(conn):
+    if not DEMO:
+        return
     if db.executer(conn, "SELECT COUNT(*) c FROM utilisateurs").fetchone()["c"]:
         return
     db.executer(conn, "INSERT INTO utilisateurs(nom,email,mot_de_passe,role) VALUES(?,?,?,?)",
@@ -65,12 +96,36 @@ def semer_demo(conn):
                     (nom,email,poste,comp,exp))
     conn.commit()
 
-def ajustements(employe_id):
-    conn = db.connexion()
-    plus = db.executer(conn, "SELECT COALESCE(SUM(montant),0) s FROM supplements WHERE employe_id=?", (employe_id,)).fetchone()["s"]
-    moins = db.executer(conn, "SELECT COALESCE(SUM(montant),0) s FROM avances WHERE employe_id=? AND statut='Approuvee'", (employe_id,)).fetchone()["s"]
-    conn.close()
+def mois_courant():
+    return date.today().strftime("%Y-%m")
+
+def absences_mois(conn, employe_id, mois=None):
+    """Jours d'absence injustifiee du mois (AAAA-MM), depuis la table absences."""
+    r = db.executer(conn, """SELECT COALESCE(SUM(jours),0) s FROM absences
+        WHERE employe_id=? AND justifiee=0 AND substr(date,1,7)=?""",
+        (employe_id, mois or mois_courant())).fetchone()
+    return int(r["s"] or 0)
+
+def ajustements(employe_id, conn=None, mois=None):
+    """Primes/heures sup. et avances approuvees DU MOIS uniquement."""
+    propre = conn is None
+    if propre: conn = db.connexion()
+    mois = mois or mois_courant()
+    plus = db.executer(conn, "SELECT COALESCE(SUM(montant),0) s FROM supplements WHERE employe_id=? AND mois=?", (employe_id, mois)).fetchone()["s"]
+    moins = db.executer(conn, "SELECT COALESCE(SUM(montant),0) s FROM avances WHERE employe_id=? AND statut='Approuvee' AND mois=?", (employe_id, mois)).fetchone()["s"]
+    if propre: conn.close()
     return round(float(plus),2), round(float(moins),2)
+
+def paie_complete(conn, e):
+    """Paie du mois courant : absences du mois, primes et avances du mois.
+    e["absences"] devient le nombre de jours injustifies du mois."""
+    e["absences"] = absences_mois(conn, e["id"])
+    paie = calculer_paie(e["salaire"], e["charges"], e["absences"])
+    plus, moins = ajustements(e["id"], conn)
+    paie["supplements"], paie["avances"] = plus, moins
+    paie["net_final"] = round(paie["net"] + plus - moins, 2)
+    e["paie"] = paie
+    return paie
 
 def journaliser(conn, action):
     u = utilisateur()
@@ -124,12 +179,13 @@ def vitrine():
 def accueil():
     conn = db.connexion()
     employes = [dict(r) for r in db.executer(conn, "SELECT * FROM employes").fetchall()]
-    conn.close()
     valides = [e for e in employes if e["statut"] == "Validee"]
-    total_net = sum(calculer_paie(e["salaire"], e["charges"], e["absences"])["net"] for e in valides)
+    for e in valides: paie_complete(conn, e)
+    conn.close()
+    total_net = sum(e["paie"]["net_final"] for e in valides)
     par_dept = {}
     for e in valides:
-        net = calculer_paie(e["salaire"], e["charges"], e["absences"])["net"]
+        net = e["paie"]["net_final"]
         par_dept[e["departement"] or "General"] = par_dept.get(e["departement"] or "General", 0) + net
     max_dept = max(par_dept.values()) if par_dept else 1
     graphique_dept = [{"nom": k, "valeur": round(v,2), "pct": round(v/max_dept*100)}
@@ -256,11 +312,11 @@ def export_csv():
 def paie():
     conn = db.connexion()
     lignes = [dict(r) for r in db.executer(conn, "SELECT * FROM employes WHERE statut='Validee' ORDER BY nom").fetchall()]
-    conn.close()
     for e in lignes:
-        e["paie"] = calculer_paie(e["salaire"], e["charges"], e["absences"])
+        paie_complete(conn, e)
         e["score"] = score_gpec(e["competences"], e["experience"], e["formations"], e["anciennete"])
-    total = sum(e["paie"]["net"] for e in lignes)
+    conn.close()
+    total = sum(e["paie"]["net_final"] for e in lignes)
     return render_template("paie.html", u=utilisateur(), employes=lignes, total=round(total,2),
         prevision=prevision_masse_salariale(total), anomalies=detecter_anomalies(lignes))
 
@@ -315,10 +371,7 @@ def absences():
         db.executer(conn, "INSERT INTO absences(employe_id,date,jours,justifiee,motif) VALUES(?,?,?,?,?)",
                     (int(f["employe_id"]), f["date"], int(f.get("jours") or 1),
                      1 if f.get("justifiee") else 0, f.get("motif","")))
-        if not f.get("justifiee"):
-            db.executer(conn, "UPDATE employes SET absences=absences+? WHERE id=?",
-                        (int(f.get("jours") or 1), int(f["employe_id"])))
-        conn.commit(); flash("Absence enregistree (deduite de la paie si non justifiee).", "ok")
+        conn.commit(); flash("Absence enregistree (deduite de la paie du mois si non justifiee).", "ok")
         conn.close(); return redirect(url_for("absences"))
     if est_rh:
         lignes = [dict(r) for r in db.executer(conn, """SELECT a.*, e.nom, e.prenom FROM absences a
@@ -336,15 +389,12 @@ def absences():
 def bulletin(id):
     u = utilisateur()
     conn = db.connexion()
-    r = db.executer(conn, "SELECT * FROM employes WHERE id=?", (id,)).fetchone(); conn.close()
-    if not r: flash("Employe introuvable.", "erreur"); return redirect(url_for("accueil"))
+    r = db.executer(conn, "SELECT * FROM employes WHERE id=?", (id,)).fetchone()
+    if not r: conn.close(); flash("Employe introuvable.", "erreur"); return redirect(url_for("accueil"))
     e = dict(r)
     if u["role"] not in ("admin","rh") and e["utilisateur_id"] != u["id"]:
-        flash("Acces refuse.", "erreur"); return redirect(url_for("saisie"))
-    paie = calculer_paie(e["salaire"], e["charges"], e["absences"])
-    plus, moins = ajustements(id)
-    paie["supplements"], paie["avances"] = plus, moins
-    paie["net_final"] = round(paie["net"] + plus - moins, 2)
+        conn.close(); flash("Acces refuse.", "erreur"); return redirect(url_for("saisie"))
+    paie = paie_complete(conn, e); conn.close()
     return render_template("bulletin.html", u=u, e=e, paie=paie)
 
 
@@ -399,7 +449,7 @@ def augmentations():
             conn.commit(); flash("Demande d'augmentation envoyee.", "ok")
             conn.close(); return redirect(url_for("augmentations"))
     employes = [dict(r) for r in db.executer(conn, "SELECT * FROM employes WHERE statut='Validee'").fetchall()]
-    total_net = sum(calculer_paie(e["salaire"], e["charges"], e["absences"])["net"] for e in employes)
+    total_net = sum(paie_complete(conn, e)["net_final"] for e in employes)
     if est_rh:
         lignes = [dict(r) for r in db.executer(conn, """SELECT d.*, e.nom, e.prenom, e.salaire, e.charges, e.absences
             FROM demandes_augmentation d JOIN employes e ON e.id=d.employe_id ORDER BY d.statut, d.id DESC""").fetchall()]
@@ -408,6 +458,7 @@ def augmentations():
             FROM demandes_augmentation d JOIN employes e ON e.id=d.employe_id
             WHERE e.utilisateur_id=? ORDER BY d.id DESC""", (u["id"],)).fetchall()]
     for d in lignes:
+        d["absences"] = absences_mois(conn, d["employe_id"])
         d["impact"] = impact_augmentation(d, d["montant"], total_net)
     conn.close()
     return render_template("augmentations.html", u=u, est_rh=est_rh, demandes=lignes, employes=employes)
@@ -545,11 +596,11 @@ def rapport():
         JOIN employes e ON e.id=c.employe_id ORDER BY c.debut""").fetchall()]
     absences = [dict(r) for r in db.executer(conn, """SELECT a.*, e.nom, e.prenom FROM absences a
         JOIN employes e ON e.id=a.employe_id ORDER BY a.date DESC""").fetchall()]
-    conn.close()
     for e in employes:
-        e["paie"] = calculer_paie(e["salaire"], e["charges"], e["absences"])
+        paie_complete(conn, e)
         e["score"] = score_gpec(e["competences"], e["experience"], e["formations"], e["anciennete"])
-    total = sum(e["paie"]["net"] for e in employes)
+    conn.close()
+    total = sum(e["paie"]["net_final"] for e in employes)
     return render_template("rapport.html", u=utilisateur(), employes=employes, conges=conges,
         absences=absences, total=round(total,2), prevision=prevision_masse_salariale(total),
         anomalies=detecter_anomalies(employes), alertes=risque_depart(employes))
@@ -639,8 +690,8 @@ def supplements():
     conn = db.connexion()
     if request.method == "POST":
         f = request.form
-        db.executer(conn, "INSERT INTO supplements(employe_id,type,montant,motif) VALUES(?,?,?,?)",
-                    (int(f["employe_id"]), f["type"], float(f["montant"]), f.get("motif","")))
+        db.executer(conn, "INSERT INTO supplements(employe_id,type,montant,motif,mois) VALUES(?,?,?,?,?)",
+                    (int(f["employe_id"]), f["type"], float(f["montant"]), f.get("motif",""), mois_courant()))
         journaliser(conn, f"Supplement {f['type']} +{f['montant']} DH employe #{f['employe_id']}")
         conn.commit(); flash("Supplement ajoute : il apparait dans le bulletin de paie.", "ok")
         conn.close(); return redirect(url_for("supplements"))
@@ -667,8 +718,8 @@ def avances():
             montant = float(f["montant"])
             if montant > emp["salaire"] * 0.5:
                 flash(f"Attention : avance superieure a 50 % du salaire ({emp['salaire']:.0f} DH). Demande envoyee quand meme.", "erreur")
-            db.executer(conn, "INSERT INTO avances(employe_id,montant,raison) VALUES(?,?,?)",
-                        (employe_id, montant, f.get("raison","")))
+            db.executer(conn, "INSERT INTO avances(employe_id,montant,raison,mois) VALUES(?,?,?,?)",
+                        (employe_id, montant, f.get("raison",""), mois_courant()))
             conn.commit(); flash("Demande d'avance envoyee.", "ok")
             conn.close(); return redirect(url_for("avances"))
     if est_rh:
@@ -688,7 +739,7 @@ def action_avance(id, action):
     conn = db.connexion()
     statut = {"approuver":"Approuvee", "refuser":"Refusee"}.get(action)
     if statut:
-        db.executer(conn, "UPDATE avances SET statut=? WHERE id=?", (statut, id))
+        db.executer(conn, "UPDATE avances SET statut=?, mois=? WHERE id=?", (statut, mois_courant(), id))
         journaliser(conn, f"Avance #{id} : {statut} (deduite du bulletin si approuvee)")
         conn.commit(); flash("Avance traitee.", "ok")
     conn.close(); return redirect(url_for("avances"))
@@ -702,8 +753,8 @@ def simulation():
         items.append({"texte": f"Avance demandee par {r['nom']} {r['prenom']} ({r['montant']} DH)",
                       "lien": "/avances"})
     employes = [dict(r) for r in db.executer(conn, "SELECT * FROM employes WHERE statut='Validee'").fetchall()]
+    total = sum(paie_complete(conn, e)["net_final"] for e in employes)
     conn.close()
-    total = sum(calculer_paie(e["salaire"], e["charges"], e["absences"])["net"] for e in employes)
     alertes = []
     for e in employes:
         if e["anciennete"] in (1, 5, 10):
@@ -770,10 +821,10 @@ def fiche_employe(id):
     evaluations = [dict(x) for x in db.executer(conn, "SELECT * FROM evaluations WHERE employe_id=? ORDER BY annee DESC", (id,)).fetchall()]
     augmentations = [dict(x) for x in db.executer(conn, "SELECT * FROM demandes_augmentation WHERE employe_id=? ORDER BY id DESC", (id,)).fetchall()]
     documents_emp = [dict(x) for x in db.executer(conn, "SELECT * FROM documents WHERE employe_id=? ORDER BY id DESC", (id,)).fetchall()]
-    conn.close()
+    paie = paie_complete(conn, e); conn.close()
     return render_template("fiche.html", u=u, e=e, conges=conges, absences=absences,
         evaluations=evaluations, augmentations=augmentations, documents_emp=documents_emp,
-        paie=calculer_paie(e["salaire"], e["charges"], e["absences"]),
+        paie=paie,
         score=score_gpec(e["competences"], e["experience"], e["formations"], e["anciennete"]),
         proposition=proposer_poste(e), formation=plan_formation(e))
 
@@ -822,10 +873,10 @@ def repertoire():
             continue
         eid = e["id"]
         compte = lambda sql: db.executer(conn, sql, (eid,)).fetchone()["c"]
-        plus, moins = ajustements(eid)
-        paie = calculer_paie(e["salaire"], e["charges"], e["absences"])
+        paie = paie_complete(conn, e)
+        plus, moins = paie["supplements"], paie["avances"]
         fiches.append({**e,
-            "paie": paie, "net_final": round(paie["net"] + plus - moins, 2),
+            "paie": paie, "net_final": paie["net_final"],
             "primes": plus, "avances": moins,
             "score": score_gpec(e["competences"], e["experience"], e["formations"], e["anciennete"]),
             "nb_conges": compte("SELECT COUNT(*) c FROM conges WHERE employe_id=?"),
@@ -840,4 +891,4 @@ def repertoire():
         q=request.args.get("q",""), dept=dept, departements=departements)
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    app.run(debug=os.environ.get("ATLAS_DEBUG") == "1" and not _PRODUCTION, port=5000)

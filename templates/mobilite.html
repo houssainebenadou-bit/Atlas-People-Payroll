@@ -8,9 +8,9 @@
 <span class="badge ok">Score {{p.score}}/100</span></p>
 <p class="note">{{p.raison}} Approbation = nouveau poste + 10 % de salaire.</p>
 <div class="actions">
-<form method="post" action="/mobilite/{{p.employe.id}}/approuver">
+<form method="post" action="/mobilite/{{p.employe.id}}/approuver"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="poste_propose" value="{{p.poste_propose}}"><button>Approuver</button></form>
-<form method="post" action="/mobilite/{{p.employe.id}}/refuser">
+<form method="post" action="/mobilite/{{p.employe.id}}/refuser"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <input type="hidden" name="poste_propose" value="{{p.poste_propose}}"><button>Refuser</button></form>
 </div></div>{% endfor %}</section>
 <section class="carte"><h2>⚠️ Risque de départ</h2>

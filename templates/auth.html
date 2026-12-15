@@ -11,13 +11,13 @@
   <div class="auth-droite">
     <h2>{{ "Créer un compte employé" if mode=="inscription" else "Bon retour" }}</h2>
     <p class="note">{{ "Votre fiche partira en validation RH." if mode=="inscription" else "Accédez à votre espace selon votre rôle." }}</p>
-    <form method="post">
+    <form method="post"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
     {% if mode=="inscription" %}<label>Nom complet<input name="nom" required autocomplete="name"></label>{% endif %}
     <label>Adresse e-mail<input name="email" type="email" required autocomplete="email"></label>
     <label>Mot de passe<input name="mot_de_passe" type="password" required autocomplete="current-password"></label>
     <button class="plein">{{ "Créer le compte" if mode=="inscription" else "Se connecter" }}</button></form>
     {% if mode=="inscription" %}<p>Déjà un compte ? <a href="/connexion">Se connecter</a></p>
     {% else %}<p>Nouvel employé ? <a href="/inscription">Créer un compte</a></p>
-    <p class="demo">Démo admin : admin@atlas.local / admin123</p>{% endif %}
+    {% if demo %}<p class="demo">Démo admin : admin@atlas.local / admin123</p>{% endif %}{% endif %}
   </div>
 </section>{% endblock %}

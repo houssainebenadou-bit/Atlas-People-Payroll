@@ -1,11 +1,14 @@
 """Moteur Python d'Atlas : paie marocaine, anomalies, score GPEC.
 Regles : CNSS 4,48 % (plafond 6 000 DH), AMO 2,26 %, frais professionnels
-35 % (plafond 2 917 DH), IR mensuel 2025, 30 DH par personne a charge (max 6),
+35 % jusqu'a 6 500 DH brut/mois puis 25 % (plafond 2 916,67 DH), bareme IR
+de la loi de finances 2025, 50 DH/mois par personne a charge (600 DH/an,
+loi de finances 2026, max 6),
 absence injustifiee deduite a salaire/26 par jour.
 """
 def impot_revenu(base):
-    tranches = [(2500, 0.0), (4166.67, 0.10), (5000, 0.20),
-                (6666.67, 0.30), (15000, 0.34), (float("inf"), 0.37)]
+    # Bareme mensuel LF 2025 : 40 000 / 60 000 / 80 000 / 100 000 / 180 000 DH par an
+    tranches = [(3333.33, 0.0), (5000, 0.10), (6666.67, 0.20),
+                (8333.33, 0.30), (15000, 0.34), (float("inf"), 0.37)]
     impot, precedent = 0.0, 0.0
     for plafond, taux in tranches:
         if base > precedent:
@@ -17,9 +20,10 @@ def calculer_paie(salaire, charges=0, absences=0):
     brut = salaire - salaire / 26 * absences
     cnss = min(brut, 6000) * 0.0448
     amo = brut * 0.0226
-    frais = min(brut * 0.35, 2917)
+    taux_frais = 0.35 if brut <= 6500 else 0.25
+    frais = min(brut * taux_frais, 2916.67)
     base = max(brut - cnss - amo - frais, 0)
-    ir = max(impot_revenu(base) - 30 * min(charges, 6), 0)
+    ir = max(impot_revenu(base) - 50 * min(charges, 6), 0)
     return {"brut": round(brut,2), "cnss": round(cnss,2), "amo": round(amo,2),
             "ir": round(ir,2), "net": round(brut - cnss - amo - ir,2)}
 

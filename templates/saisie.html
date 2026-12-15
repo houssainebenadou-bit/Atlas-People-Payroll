@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block contenu %}
 <p class="surtitre">{{ "Gestion RH" if est_rh else "Mon espace" }}</p><h1>{{ "Saisie des employés" if est_rh else "Espace employé" }}</h1>
 {% if fiche %}<p class="flash ok">Votre fiche : <strong>{{fiche.statut}}</strong></p>{% endif %}
-<form method="post" class="carte formulaire">
+<form method="post" class="carte formulaire"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <h2>Informations personnelles</h2>
 <label>Nom<input name="nom" required value="{{fiche.nom if fiche else ''}}"></label>
 <label>Prénom<input name="prenom" required value="{{fiche.prenom if fiche else ''}}"></label>

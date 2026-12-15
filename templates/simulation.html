@@ -2,7 +2,7 @@
 <p class="surtitre">Décision · Python</p><h1>Simulation &amp; alertes contrats</h1>
 <section class="carte"><h2>Simuler un recrutement</h2>
 <p>Masse salariale nette actuelle : <strong>{{total}} DH / mois</strong></p>
-<form method="post" class="formulaire">
+<form method="post" class="formulaire"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Nombre de recrutements<input type="number" name="nombre" min="1" value="2" required></label>
 <label>Salaire brut proposé (DH)<input type="number" name="salaire" min="1" value="7000" required></label>
 <button>Simuler</button></form>

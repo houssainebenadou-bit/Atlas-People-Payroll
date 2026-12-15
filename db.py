@@ -3,6 +3,7 @@ Production : PostgreSQL via DATABASE_URL (voir sql/schema_postgresql.sql).
 Developpement local sans PostgreSQL : fichier SQLite, meme structure.
 """
 import os, sqlite3
+from datetime import date
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "")
 
@@ -56,10 +57,10 @@ CREATE TABLE IF NOT EXISTS pointages (
   date TEXT, entree TEXT, sortie TEXT);
 CREATE TABLE IF NOT EXISTS supplements (
   id INTEGER PRIMARY KEY AUTOINCREMENT, employe_id INTEGER,
-  type TEXT, montant REAL, motif TEXT);
+  type TEXT, montant REAL, motif TEXT, mois TEXT);
 CREATE TABLE IF NOT EXISTS avances (
   id INTEGER PRIMARY KEY AUTOINCREMENT, employe_id INTEGER,
-  montant REAL, raison TEXT, statut TEXT DEFAULT 'En attente');
+  montant REAL, raison TEXT, statut TEXT DEFAULT 'En attente', mois TEXT);
 CREATE TABLE IF NOT EXISTS documents (
   id INTEGER PRIMARY KEY AUTOINCREMENT, employe_id INTEGER,
   type TEXT, nom TEXT, date TEXT DEFAULT CURRENT_TIMESTAMP, statut TEXT DEFAULT 'Recu');
@@ -67,6 +68,22 @@ CREATE TABLE IF NOT EXISTS conges (
   id INTEGER PRIMARY KEY AUTOINCREMENT, employe_id INTEGER,
   debut TEXT, fin TEXT, motif TEXT, statut TEXT DEFAULT 'En attente');
 """
+def _migrer_mois(conn, postgres=False):
+    """Ajoute la colonne mois (AAAA-MM) aux anciennes bases et rattache les
+    anciennes lignes au mois courant : elles ne compteront qu'une fois."""
+    mois = date.today().strftime("%Y-%m")
+    for table in ("supplements", "avances"):
+        try:
+            if postgres:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN IF NOT EXISTS mois TEXT")
+            else:
+                conn.execute(f"ALTER TABLE {table} ADD COLUMN mois TEXT")
+        except Exception:
+            conn.rollback()
+        marque = "%s" if postgres else "?"
+        conn.execute(f"UPDATE {table} SET mois={marque} WHERE mois IS NULL", (mois,))
+    conn.commit()
+
 def initialiser():
     conn = connexion()
     if DATABASE_URL.startswith("postgres"):
@@ -75,7 +92,7 @@ def initialiser():
         for instruction in schema_pg.split(";"):
             if instruction.strip():
                 conn.execute(instruction)
-        conn.commit()
+        conn.commit(); _migrer_mois(conn, postgres=True)
         return conn
-    conn.executescript(SCHEMA); conn.commit()
+    conn.executescript(SCHEMA); conn.commit(); _migrer_mois(conn)
     return conn

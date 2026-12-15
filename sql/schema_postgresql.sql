@@ -26,7 +26,7 @@ CREATE TABLE IF NOT EXISTS absences (
 
 CREATE TABLE IF NOT EXISTS demandes_augmentation (
   id SERIAL PRIMARY KEY, employe_id INTEGER REFERENCES employes(id),
-  montant DOUBLE PRECISION, raison TEXT, statut TEXT DEFAULT 'En attente');
+  montant DOUBLE PRECISION, raison TEXT, statut TEXT DEFAULT 'En attente', mois TEXT);
 CREATE TABLE IF NOT EXISTS evaluations (
   id SERIAL PRIMARY KEY, employe_id INTEGER REFERENCES employes(id),
   annee INTEGER, note DOUBLE PRECISION, commentaire TEXT);
@@ -43,7 +43,7 @@ CREATE TABLE IF NOT EXISTS journal (
 CREATE TABLE IF NOT EXISTS pointages (
   id SERIAL PRIMARY KEY, employe_id INTEGER REFERENCES employes(id), date DATE, entree TEXT, sortie TEXT);
 CREATE TABLE IF NOT EXISTS supplements (
-  id SERIAL PRIMARY KEY, employe_id INTEGER REFERENCES employes(id), type TEXT, montant DOUBLE PRECISION, motif TEXT);
+  id SERIAL PRIMARY KEY, employe_id INTEGER REFERENCES employes(id), type TEXT, montant DOUBLE PRECISION, motif TEXT, mois TEXT);
 CREATE TABLE IF NOT EXISTS avances (
   id SERIAL PRIMARY KEY, employe_id INTEGER REFERENCES employes(id), montant DOUBLE PRECISION, raison TEXT, statut TEXT DEFAULT 'En attente');
 

@@ -61,11 +61,22 @@ modifiable et hébergeable partout.
 ```bash
 python -m venv .venv
 .venv/bin/pip install -r requirements.txt
-.venv/bin/python app.py
+ATLAS_DEMO=1 .venv/bin/python app.py
 ```
 
-Ouvrir http://127.0.0.1:5000 — démo : `admin@atlas.local` / `admin123`.
+Ouvrir http://127.0.0.1:5000 — démo : `admin@atlas.local` / `admin123`
+(le compte démo n'est créé que si `ATLAS_DEMO=1`).
 Sans PostgreSQL, un fichier SQLite local est utilisé pour le développement.
+
+## Production
+
+Variables d'environnement obligatoires : `SECRET_KEY` (longue et aléatoire,
+l'application refuse de démarrer sans elle en production) et `DATABASE_URL`.
+`ATLAS_DEMO=1` uniquement pour une démo publique avec données fictives :
+sans elle, aucun compte par défaut n'est créé. Paie calculée avec le barème
+IR de la loi de finances 2025, frais professionnels 35 %/25 % et
+50 DH/mois par personne à charge (loi de finances 2026). Absences, primes
+et avances comptent uniquement pour leur mois.
 
 ## Lancer avec PostgreSQL
 

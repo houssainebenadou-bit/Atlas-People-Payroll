@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block contenu %}
 <p class="surtitre">Talents</p><h1>Recrutement</h1>
 <section class="carte"><h2>Nouveau candidat</h2>
-<form method="post" class="formulaire">
+<form method="post" class="formulaire"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Nom complet<input name="nom" required></label>
 <label>E-mail<input name="email" type="email"></label>
 <label>Poste visé<select name="poste_vise">
@@ -18,6 +18,6 @@
 <td><span class="score"><span style="width:{{c.score}}%"></span></span> {{c.score}}/100</td>
 <td><span class="badge {{ 'ok' if c.statut=='Retenu' else 'attente' if c.statut=='En cours' else 'refus' }}">{{c.statut}}</span></td>
 <td class="actions">
-<form method="post" action="/recrutement/{{c.id}}/retenir"><button>Retenir</button></form>
-<form method="post" action="/recrutement/{{c.id}}/refuser"><button>Refuser</button></form></td>
+<form method="post" action="/recrutement/{{c.id}}/retenir"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Retenir</button></form>
+<form method="post" action="/recrutement/{{c.id}}/refuser"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button>Refuser</button></form></td>
 </tr>{% endfor %}</table>{% endblock %}

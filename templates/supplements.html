@@ -1,7 +1,7 @@
 {% extends "base.html" %}{% block contenu %}
 <p class="surtitre">Rémunération</p><h1>Heures supplémentaires &amp; primes</h1>
 <section class="carte"><h2>Ajouter un supplément</h2>
-<form method="post" class="formulaire">
+<form method="post" class="formulaire"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Employé<select name="employe_id">{% for e in employes %}<option value="{{e.id}}">{{e.nom}} {{e.prenom}}</option>{% endfor %}</select></label>
 <label>Type<select name="type"><option>Heures supplementaires</option><option>Prime</option><option>Indemnite</option></select></label>
 <label>Montant (DH)<input type="number" name="montant" min="1" required></label>

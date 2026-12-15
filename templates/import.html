@@ -4,7 +4,7 @@
 <p class="note">Une ligne par employé, colonnes : <strong>nom, prenom, cin, poste, departement, salaire</strong>.
 Les employés importés apparaissent immédiatement partout : paie, organigramme, mobilité, rapport, notifications.</p>
 {% if resultat %}<p class="flash">{{resultat}}</p>{% endif %}
-<form method="post" enctype="multipart/form-data">
+<form method="post" enctype="multipart/form-data"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label>Fichier CSV<input type="file" name="fichier" accept=".csv,.txt"></label>
 <label>Ou collez le contenu ici
 <textarea name="contenu" rows="8" style="width:100%;padding:12px;border:1.5px solid var(--bord);border-radius:11px;font:inherit"

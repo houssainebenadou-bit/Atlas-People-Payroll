@@ -4,7 +4,7 @@ from moteur import calculer_paie, score_gpec, detecter_anomalies
 
 def test_paie_salma():
     p = calculer_paie(8500, charges=2, absences=0)
-    assert p["cnss"] == 268.80 and p["net"] == 7729.14
+    assert p["cnss"] == 268.80 and p["ir"] == 249.49 and p["net"] == 7789.61
 
 def test_score_gpec():
     assert score_gpec(92, 9, 6, 7) == 84.8
@@ -29,3 +29,17 @@ def test_mobilite_et_alertes():
     assert plan_formation(faible) is not None
     equipe = [star, {**faible,"salaire":9000}, {**faible,"salaire":12000,"nom":"E"}]
     assert risque_depart(equipe)
+
+def test_bareme_ir_2025():
+    from moteur import impot_revenu
+    assert impot_revenu(3333.33) == 0
+    assert round(impot_revenu(5000), 2) == 166.67
+    assert round(impot_revenu(20000), 2) == 5116.67
+
+def test_frais_professionnels_et_charges():
+    # 6 200 DH, 1 personne a charge : frais 35 %, base sous le seuil exonere
+    p = calculer_paie(6200, charges=1, absences=0)
+    assert p["ir"] == 0 and p["net"] == 5791.08
+    # 9 800 DH, 3 charges : frais 25 %, reduction 3 x 50 DH
+    p = calculer_paie(9800, charges=3, absences=0)
+    assert p["ir"] == 407.92 and p["net"] == 8901.80
