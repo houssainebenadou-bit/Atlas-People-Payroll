@@ -35,7 +35,7 @@
   <div class="profil"><span class="avatar">{{ u.nom[0] }}</span>
     <span><strong>{{ u.nom }}</strong><small>{{ u.role }}</small></span></div>
   <button class="bascule-sombre" onclick="basculerSombre()">🌙 Mode sombre</button>
-  <a class="deconnexion" href="/deconnexion">Déconnexion</a>
+  <form method="post" action="/deconnexion" class="deconnexion-form"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button type="submit" class="deconnexion">Déconnexion</button></form>
 </aside>
 <main class="contenu">
 {% for cat,msg in get_flashed_messages(with_categories=true) %}<p class="flash {{cat}}">{{msg}}</p>{% endfor %}

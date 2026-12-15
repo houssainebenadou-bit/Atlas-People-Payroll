@@ -3,12 +3,14 @@
 <section class="carte bulletin">
 <p><strong>Poste :</strong> {{e.poste}} · <strong>Département :</strong> {{e.departement}} · <strong>CIN :</strong> {{e.cin}}</p>
 <table>
+<tr><td>Salaire de base</td><td>{{e.salaire}} DH</td></tr>
+<tr><td>Déduction absences ({{e.absences}} j)</td><td>- {{paie.deduction_absences}} DH</td></tr>
+<tr><td>Heures sup. &amp; primes (dans le brut)</td><td>+ {{paie.supplements}} DH</td></tr>
 <tr><td>Salaire brut</td><td><strong>{{paie.brut}} DH</strong></td></tr>
 <tr><td>Cotisation CNSS (4,48 %)</td><td>- {{paie.cnss}} DH</td></tr>
 <tr><td>Cotisation AMO (2,26 %)</td><td>- {{paie.amo}} DH</td></tr>
 <tr><td>Impôt sur le revenu (IR)</td><td>- {{paie.ir}} DH</td></tr>
-<tr><td>Déduction absences ({{e.absences}} j)</td><td>- {{paie.deduction_absences}} DH</td></tr>
-<tr><td>Heures sup. &amp; primes</td><td>+ {{paie.supplements}} DH</td></tr>
+<tr><td>Salaire net</td><td>{{paie.net}} DH</td></tr>
 <tr><td>Avance sur salaire</td><td>- {{paie.avances}} DH</td></tr>
 <tr><td><strong>Salaire net à payer</strong></td><td><strong>{{paie.net_final}} DH</strong></td></tr>
 </table>

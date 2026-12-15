@@ -45,9 +45,12 @@ CREATE TABLE IF NOT EXISTS pointages (
 CREATE TABLE IF NOT EXISTS supplements (
   id SERIAL PRIMARY KEY, employe_id INTEGER REFERENCES employes(id), type TEXT, montant DOUBLE PRECISION, motif TEXT, mois TEXT);
 CREATE TABLE IF NOT EXISTS avances (
-  id SERIAL PRIMARY KEY, employe_id INTEGER REFERENCES employes(id), montant DOUBLE PRECISION, raison TEXT, statut TEXT DEFAULT 'En attente');
+  id SERIAL PRIMARY KEY, employe_id INTEGER REFERENCES employes(id), montant DOUBLE PRECISION, raison TEXT, statut TEXT DEFAULT 'En attente', mois TEXT);
 
 CREATE TABLE IF NOT EXISTS documents (
   id SERIAL PRIMARY KEY, employe_id INTEGER REFERENCES employes(id),
   type TEXT, nom TEXT, date TIMESTAMP DEFAULT NOW(), statut TEXT DEFAULT 'Recu',
   fichier_nom TEXT DEFAULT '', mime TEXT DEFAULT '', taille INTEGER DEFAULT 0, contenu BYTEA);
+
+CREATE TABLE IF NOT EXISTS tentatives_connexion (
+  id SERIAL PRIMARY KEY, email TEXT, date TEXT);

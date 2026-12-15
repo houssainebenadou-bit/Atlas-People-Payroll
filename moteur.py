@@ -16,11 +16,14 @@ def impot_revenu(base):
             precedent = plafond
     return impot
 
-def calculer_paie(salaire, charges=0, absences=0):
+def calculer_paie(salaire, charges=0, absences=0, supplements=0):
     salaire = max(float(salaire or 0), 0)
     charges = max(0, min(int(charges or 0), 6))
     absences = max(0, min(float(absences or 0), 26))
-    brut = salaire - salaire / 26 * absences
+    supplements = max(float(supplements or 0), 0)
+    deduction = salaire / 26 * absences
+    # Primes et heures sup. entrent dans le brut : CNSS, AMO et IR s'appliquent.
+    brut = salaire - deduction + supplements
     cnss = min(brut, 6000) * 0.0448
     amo = brut * 0.0226
     taux_frais = 0.35 if brut <= 6500 else 0.25
@@ -28,7 +31,8 @@ def calculer_paie(salaire, charges=0, absences=0):
     base = max(brut - cnss - amo - frais, 0)
     ir = max(impot_revenu(base) - 50 * min(charges, 6), 0)
     return {"brut": round(brut,2), "cnss": round(cnss,2), "amo": round(amo,2),
-            "ir": round(ir,2), "net": round(brut - cnss - amo - ir,2)}
+            "ir": round(ir,2), "net": round(brut - cnss - amo - ir,2),
+            "deduction_absences": round(deduction,2)}
 
 def score_gpec(competences, experience, formations, anciennete):
     """Competences 40, experience 25, formations 20, anciennete 15."""

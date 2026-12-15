@@ -1,7 +1,7 @@
 """Atlas People Payroll - HTML/CSS/JavaScript + Python (Flask) + PostgreSQL/SQL.
 Espace de saisie employe/RH, paie marocaine, anomalies et score GPEC (moteur.py).
 """
-import csv, hmac, io, os, re, secrets
+import csv, hmac, io, math, os, re, secrets
 from datetime import date
 from functools import wraps
 from flask import Flask, Response, abort, flash, redirect, render_template, request, session, url_for
@@ -101,6 +101,7 @@ def nombre(valeur, defaut=0, mini=None, maxi=None):
     """Convertit une saisie en nombre sans jamais lever d'erreur."""
     try: n = float(valeur)
     except (TypeError, ValueError): n = float(defaut)
+    if not math.isfinite(n): n = float(defaut)
     if mini is not None: n = max(n, mini)
     if maxi is not None: n = min(n, maxi)
     return n
@@ -129,10 +130,10 @@ def paie_complete(conn, e):
     """Paie du mois courant : absences du mois, primes et avances du mois.
     e["absences"] devient le nombre de jours injustifies du mois."""
     e["absences"] = absences_mois(conn, e["id"])
-    paie = calculer_paie(e["salaire"], e["charges"], e["absences"])
     plus, moins = ajustements(e["id"], conn)
+    paie = calculer_paie(e["salaire"], e["charges"], e["absences"], supplements=plus)
     paie["supplements"], paie["avances"] = plus, moins
-    paie["net_final"] = round(paie["net"] + plus - moins, 2)
+    paie["net_final"] = round(paie["net"] - moins, 2)
     e["paie"] = paie
     return paie
 
@@ -245,6 +246,7 @@ def connexion():
         if u and check_password_hash(u["mot_de_passe"], request.form.get("mot_de_passe") or ""):
             db.executer(conn, "DELETE FROM tentatives_connexion WHERE email=?", (email,))
             conn.commit(); conn.close()
+            session.clear()  # nouvelle session a chaque connexion (anti-fixation)
             session["utilisateur"] = {"id": u["id"], "nom": u["nom"], "role": u["role"]}
             return redirect(url_for("accueil"))
         db.executer(conn, "INSERT INTO tentatives_connexion(email,date) VALUES(?,?)",
@@ -253,7 +255,7 @@ def connexion():
         flash("Email ou mot de passe incorrect.", "erreur")
     return render_template("auth.html", mode="connexion")
 
-@app.route("/deconnexion")
+@app.route("/deconnexion", methods=["POST"])
 def deconnexion():
     session.clear(); return redirect(url_for("connexion"))
 
@@ -288,16 +290,19 @@ def saisie():
                         int(nombre(f.get("competences"), 0, 0, 100)), int(nombre(f.get("experience"), 0, 0, 60)),
                         int(nombre(f.get("formations"), 0, 0, 50)), int(nombre(f.get("anciennete"), 0, 0, 60))])
                 elif ma_fiche:
+                    # Une fiche deja validee reste dans la paie pendant la correction.
+                    statut = ma_fiche["statut"] if ma_fiche["statut"] == "Validee" else "En attente RH"
                     db.executer(conn, """UPDATE employes SET nom=?,prenom=?,cin=?,date_naissance=?,email=?,
-                        telephone=?,adresse=?,contact_urgence=?,charges=?,statut='En attente RH'
-                        WHERE utilisateur_id=?""", valeurs + [u["id"]])
+                        telephone=?,adresse=?,contact_urgence=?,charges=?,statut=?
+                        WHERE utilisateur_id=?""", valeurs + [statut, u["id"]])
                 else:
                     db.executer(conn, """INSERT INTO employes(utilisateur_id,nom,prenom,cin,date_naissance,
                         email,telephone,adresse,contact_urgence,charges,statut,source)
                         VALUES(?,?,?,?,?,?,?,?,?,?,'En attente RH','Employe')""", [u["id"]] + valeurs)
                 conn.commit(); flash("Fiche enregistree.", "ok"); conn.close()
                 return redirect(url_for("employes") if est_rh else url_for("saisie"))
-            except Exception: flash("Cette CIN existe deja.", "erreur")
+            except Exception:
+                conn.rollback(); flash("Cette CIN existe deja.", "erreur")
     conn.close()
     return render_template("saisie.html", u=u, est_rh=est_rh, fiche=ma_fiche)
 
@@ -318,7 +323,11 @@ def action_employe(id, action):
     conn = db.connexion()
     if action == "valider": db.executer(conn, "UPDATE employes SET statut='Validee' WHERE id=?", (id,))
     elif action == "refuser": db.executer(conn, "UPDATE employes SET statut='Refusee' WHERE id=?", (id,))
-    elif action == "supprimer": db.executer(conn, "DELETE FROM employes WHERE id=?", (id,))
+    elif action == "supprimer":
+        for table in ("absences","conges","demandes_augmentation","evaluations",
+                      "mobilite_refusee","pointages","supplements","avances","documents"):
+            db.executer(conn, f"DELETE FROM {table} WHERE employe_id=?", (id,))
+        db.executer(conn, "DELETE FROM employes WHERE id=?", (id,))
     journaliser(conn, f"Employe #{id} : {action}")
     conn.commit(); conn.close(); return redirect(url_for("employes"))
 
@@ -329,7 +338,10 @@ def export_csv():
     lignes = [dict(r) for r in db.executer(conn, "SELECT * FROM employes ORDER BY nom").fetchall()]; conn.close()
     sortie = io.StringIO(); w = csv.writer(sortie)
     w.writerow(["nom","prenom","cin","poste","departement","contrat","salaire","statut","source"])
-    for e in lignes: w.writerow([e[k] for k in ["nom","prenom","cin","poste","departement","contrat","salaire","statut","source"]])
+    def cellule(v):
+        v = "" if v is None else str(v)
+        return "'" + v if v[:1] in ("=", "+", "-", "@", "\t", "\r") else v
+    for e in lignes: w.writerow([cellule(e[k]) for k in ["nom","prenom","cin","poste","departement","contrat","salaire","statut","source"]])
     return Response(sortie.getvalue(), mimetype="text/csv",
                     headers={"Content-Disposition":"attachment; filename=employes.csv"})
 
@@ -354,7 +366,7 @@ def conges():
     conn = db.connexion()
     if request.method == "POST":
         f = request.form
-        if est_rh: employe_id = int(f["employe_id"])
+        if est_rh: employe_id = int(nombre(f.get("employe_id"), 0, 0))
         else:
             r = db.executer(conn, "SELECT id FROM employes WHERE utilisateur_id=?", (u["id"],)).fetchone()
             employe_id = r["id"] if r else None
@@ -382,7 +394,7 @@ def action_conge(id, action):
     statut = {"approuver":"Approuve", "refuser":"Refuse"}.get(action)
     if statut:
         conn = db.connexion()
-        db.executer(conn, "UPDATE conges SET statut=? WHERE id=?", (statut, id))
+        db.executer(conn, "UPDATE conges SET statut=? WHERE id=? AND statut='En attente'", (statut, id))
         journaliser(conn, f"Conge #{id} : {statut}")
         conn.commit(); conn.close()
     return redirect(url_for("conges"))
@@ -395,7 +407,7 @@ def absences():
     if request.method == "POST" and est_rh:
         f = request.form
         db.executer(conn, "INSERT INTO absences(employe_id,date,jours,justifiee,motif) VALUES(?,?,?,?,?)",
-                    (int(f["employe_id"]), f["date"], int(nombre(f.get("jours"), 1, 1, 31)),
+                    (int(nombre(f.get("employe_id"), 0, 0)), f["date"], int(nombre(f.get("jours"), 1, 1, 31)),
                      1 if f.get("justifiee") else 0, f.get("motif","")))
         conn.commit(); flash("Absence enregistree (deduite de la paie du mois si non justifiee).", "ok")
         conn.close(); return redirect(url_for("absences"))
@@ -448,7 +460,10 @@ def action_mobilite(id, action):
     poste = request.form.get("poste_propose","")
     conn = db.connexion()
     if action == "approuver":
-        emp = db.executer(conn, "SELECT salaire FROM employes WHERE id=?", (id,)).fetchone()
+        emp = db.executer(conn, "SELECT salaire, poste FROM employes WHERE id=?", (id,)).fetchone()
+        if emp and (emp["poste"] or "") == poste:
+            flash("Mobilite deja appliquee pour ce poste.", "erreur")
+            conn.close(); return redirect(url_for("mobilite"))
         nouveau = round((emp["salaire"] or 0) * 1.10, 2) if emp else 0
         db.executer(conn, "UPDATE employes SET poste=?, salaire=? WHERE id=?", (poste, nouveau, id))
         journaliser(conn, f"Mobilite employe #{id} -> {poste} (+10 % salaire)")
@@ -468,15 +483,15 @@ def augmentations():
     conn = db.connexion()
     if request.method == "POST":
         f = request.form
-        if est_rh: employe_id = int(f["employe_id"])
+        if est_rh: employe_id = int(nombre(f.get("employe_id"), 0, 0))
         else:
             r = db.executer(conn, "SELECT id FROM employes WHERE utilisateur_id=?", (u["id"],)).fetchone()
             employe_id = r["id"] if r else None
         if not employe_id: flash("Completez d'abord votre fiche employe.", "erreur")
-        elif float(f.get("montant") or 0) <= 0: flash("Montant invalide.", "erreur")
+        elif nombre(f.get("montant")) <= 0: flash("Montant invalide.", "erreur")
         else:
             db.executer(conn, "INSERT INTO demandes_augmentation(employe_id,montant,raison) VALUES(?,?,?)",
-                        (employe_id, float(f["montant"]), f.get("raison","")))
+                        (employe_id, nombre(f.get("montant")), f.get("raison","")))
             conn.commit(); flash("Demande d'augmentation envoyee.", "ok")
             conn.close(); return redirect(url_for("augmentations"))
     employes = [dict(r) for r in db.executer(conn, "SELECT * FROM employes WHERE statut='Validee'").fetchall()]
@@ -499,12 +514,12 @@ def augmentations():
 def action_augmentation(id, action):
     conn = db.connexion()
     d = db.executer(conn, "SELECT * FROM demandes_augmentation WHERE id=?", (id,)).fetchone()
-    if d and action == "approuver":
+    if d and d["statut"] == "En attente" and action == "approuver":
         db.executer(conn, "UPDATE employes SET salaire=salaire+? WHERE id=?", (d["montant"], d["employe_id"]))
         db.executer(conn, "UPDATE demandes_augmentation SET statut='Approuvee' WHERE id=?", (id,))
         journaliser(conn, f"Augmentation approuvee : +{d['montant']} DH employe #{d['employe_id']}")
         flash("Augmentation approuvee et appliquee a la paie.", "ok")
-    elif d and action == "refuser":
+    elif d and d["statut"] == "En attente" and action == "refuser":
         db.executer(conn, "UPDATE demandes_augmentation SET statut='Refusee' WHERE id=?", (id,))
     conn.commit(); conn.close(); return redirect(url_for("augmentations"))
 
@@ -515,10 +530,11 @@ def evaluations():
     conn = db.connexion()
     if request.method == "POST" and est_rh:
         f = request.form; note = nombre(f.get("note"), 0, 0, 5)
+        employe_id = int(nombre(f.get("employe_id"), 0, 0))
         db.executer(conn, "INSERT INTO evaluations(employe_id,annee,note,commentaire) VALUES(?,?,?,?)",
-                    (int(f["employe_id"]), int(f.get("annee") or 2026), note, f.get("commentaire","")))
+                    (employe_id, int(nombre(f.get("annee"), 2026, 2000, 2100)), note, f.get("commentaire","")))
         db.executer(conn, "UPDATE employes SET competences=? WHERE id=?",
-                    (round(note * 5), int(f["employe_id"])))
+                    (round(note * 20), employe_id))
         conn.commit(); flash("Evaluation enregistree : competences et score GPEC mis a jour.", "ok")
         conn.close(); return redirect(url_for("evaluations"))
     if est_rh:
@@ -584,7 +600,8 @@ def recrutement():
 def action_candidat(id, action):
     conn = db.connexion()
     statut = {"retenir":"Retenu", "refuser":"Refuse"}.get(action)
-    if statut:
+    actuel = db.executer(conn, "SELECT statut FROM candidats WHERE id=?", (id,)).fetchone()
+    if statut and actuel and actuel["statut"] == "En cours":
         db.executer(conn, "UPDATE candidats SET statut=? WHERE id=?", (statut, id))
         journaliser(conn, f"Candidat #{id} : {statut}")
         if statut == "Retenu":
@@ -593,8 +610,7 @@ def action_candidat(id, action):
             salaires = {"Comptable":7000,"Commercial":6000,"Responsable RH":10000,
                         "Developpeur":11000,"Assistant administratif":5000}
             cin = (request.form.get("cin") or "").strip().upper()
-            try: salaire = float(request.form.get("salaire") or 0)
-            except ValueError: salaire = 0
+            salaire = nombre(request.form.get("salaire"))
             contrat = request.form.get("contrat") or "CDI"
             date_embauche = request.form.get("date_embauche") or date.today().isoformat()
             try: date.fromisoformat(date_embauche)
@@ -609,12 +625,13 @@ def action_candidat(id, action):
                 db.executer(conn, """INSERT INTO employes(nom,prenom,cin,email,poste,departement,
                     contrat,date_embauche,salaire,competences,experience,statut,source)
                     VALUES(?,?,?,?,?,?,?,?,?,?,?,'Validee','Recrutement')""",
-                    (parties[0], parties[1] if len(parties)>1 else "", cin, c["email"],
+                    (parties[1] if len(parties)>1 else parties[0], parties[0], cin, c["email"],
                      c["poste_vise"], depts.get(c["poste_vise"],"General"),
                      contrat, date_embauche, salaire, c["competences"], c["experience"]))
                 journaliser(conn, f"Candidat retenu devenu employe : {c['nom']} ({c['poste_vise']})")
                 flash("Candidat retenu : fiche employe creee, visible partout (paie, organigramme, mobilite).", "ok")
             except Exception:
+                conn.rollback()
                 flash("Candidat retenu, mais fiche deja existante.", "erreur")
         conn.commit()
     conn.close(); return redirect(url_for("recrutement"))
@@ -708,7 +725,7 @@ def presence():
     conn = db.connexion()
     if request.method == "POST":
         f = request.form
-        if est_rh: employe_id = int(f["employe_id"])
+        if est_rh: employe_id = int(nombre(f.get("employe_id"), 0, 0))
         else:
             r = db.executer(conn, "SELECT id FROM employes WHERE utilisateur_id=?", (u["id"],)).fetchone()
             employe_id = r["id"] if r else None
@@ -735,11 +752,11 @@ def supplements():
     conn = db.connexion()
     if request.method == "POST":
         f = request.form
-        if float(f.get("montant") or 0) <= 0:
+        if nombre(f.get("montant")) <= 0:
             flash("Montant invalide : il doit etre positif.", "erreur"); conn.close()
             return redirect(url_for("supplements"))
         db.executer(conn, "INSERT INTO supplements(employe_id,type,montant,motif,mois) VALUES(?,?,?,?,?)",
-                    (int(f["employe_id"]), f["type"], float(f["montant"]), f.get("motif",""), mois_courant()))
+                    (int(nombre(f.get("employe_id"), 0, 0)), f["type"], nombre(f.get("montant")), f.get("motif",""), mois_courant()))
         journaliser(conn, f"Supplement {f['type']} +{f['montant']} DH employe #{f['employe_id']}")
         conn.commit(); flash("Supplement ajoute : il apparait dans le bulletin de paie.", "ok")
         conn.close(); return redirect(url_for("supplements"))
@@ -756,15 +773,14 @@ def avances():
     conn = db.connexion()
     if request.method == "POST":
         f = request.form
-        if est_rh: employe_id = int(f["employe_id"])
+        if est_rh: employe_id = int(nombre(f.get("employe_id"), 0, 0))
         else:
             r = db.executer(conn, "SELECT id FROM employes WHERE utilisateur_id=?", (u["id"],)).fetchone()
             employe_id = r["id"] if r else None
         if not employe_id: flash("Completez d'abord votre fiche employe.", "erreur")
         else:
             emp = db.executer(conn, "SELECT salaire FROM employes WHERE id=?", (employe_id,)).fetchone()
-            try: montant = float(f.get("montant") or 0)
-            except ValueError: montant = 0
+            montant = nombre(f.get("montant"))
             if not emp:
                 flash("Employe introuvable.", "erreur"); conn.close()
                 return redirect(url_for("avances"))
@@ -800,7 +816,7 @@ def action_avance(id, action):
     conn = db.connexion()
     statut = {"approuver":"Approuvee", "refuser":"Refusee"}.get(action)
     if statut:
-        db.executer(conn, "UPDATE avances SET statut=?, mois=? WHERE id=?", (statut, mois_courant(), id))
+        db.executer(conn, "UPDATE avances SET statut=?, mois=? WHERE id=? AND statut='En attente'", (statut, mois_courant(), id))
         journaliser(conn, f"Avance #{id} : {statut} (deduite du bulletin si approuvee)")
         conn.commit(); flash("Avance traitee.", "ok")
     conn.close(); return redirect(url_for("avances"))
@@ -823,10 +839,8 @@ def simulation():
             alertes.append(f"{e['nom']} {e['prenom']} : contrat CDD - verifier la date de fin et le renouvellement.")
     resultat = None
     if request.method == "POST":
-        try:
-            nb, salaire = int(request.form["nombre"]), float(request.form["salaire"])
-        except (TypeError, ValueError):
-            nb, salaire = 0, 0
+        nb = int(nombre(request.form.get("nombre")))
+        salaire = nombre(request.form.get("salaire"))
         if nb <= 0 or nb > 1000 or salaire <= 0 or salaire > 500000:
             flash("Valeurs invalides : nombre entre 1 et 1000, salaire positif.", "erreur")
             return redirect(url_for("simulation"))
@@ -845,7 +859,7 @@ def documents():
     conn = db.connexion()
     if request.method == "POST":
         f = request.form
-        if est_rh: employe_id = int(f["employe_id"])
+        if est_rh: employe_id = int(nombre(f.get("employe_id"), 0, 0))
         else:
             r = db.executer(conn, "SELECT id FROM employes WHERE utilisateur_id=?", (u["id"],)).fetchone()
             employe_id = r["id"] if r else None
@@ -945,13 +959,16 @@ def import_csv():
             champs = [c.strip() for c in ligne.replace(";", ",").split(",")]
             if len(champs) < 6: ignores += 1; continue
             nom, prenom, cin, poste, dept, salaire = champs[:6]
+            montant = nombre(salaire, -1)
+            if not nom or not prenom or not CIN_RE.match(cin) or montant < 0:
+                ignores += 1; continue
             try:
                 db.executer(conn, """INSERT INTO employes(nom,prenom,cin,poste,departement,salaire,statut,source)
                     VALUES(?,?,?,?,?,?,'Validee','Import CSV')""",
-                    (nom, prenom, cin.upper(), poste, dept, float(salaire)))
+                    (nom, prenom, cin.upper(), poste, dept, montant))
                 ajoutes += 1
             except Exception:
-                ignores += 1
+                conn.rollback(); ignores += 1
         journaliser(conn, f"Import CSV : {ajoutes} employes ajoutes, {ignores} ignores")
         conn.commit(); conn.close()
         resultat = f"{ajoutes} employe(s) ajoute(s), {ignores} ligne(s) ignoree(s) (doublon ou format). Ils apparaissent partout."
