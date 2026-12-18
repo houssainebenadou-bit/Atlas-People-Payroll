@@ -91,6 +91,44 @@ DATABASE_URL=postgresql://atlas:atlas@localhost:5432/atlas .venv/bin/python app.
 - **RH / Admin** : fiche complète (poste, contrat, salaire, CNSS),
   validation, refus, suppression, export CSV, paie et analyse.
 
+## Méthodes
+
+Les calculs ci-dessous sont des règles explicites codées dans
+`moteur.py` — pas des modèles statistiques ou d'apprentissage automatique.
+
+- **Score GPEC** (sur 100) : compétences × 0,40 + expérience plafonnée à
+  10 ans × 2,5 + formations plafonnées à 8 × 2,5 + ancienneté plafonnée à
+  10 ans × 1,5. Les pondérations sont des choix de conception, non
+  calibrées sur des données réelles d'entreprise.
+- **Détection d'anomalies** : CIN en double ; salaire supérieur à
+  3 × la médiane des salaires ; absences ≥ 5 jours. Ce sont des seuils
+  d'alerte simples : un salaire élevé légitime (direction, expertise rare)
+  sera signalé, et une anomalie réelle sous les seuils ne le sera pas.
+- **Prévision 6 mois** : masse salariale nette mensuelle actuelle × 3,
+  puis × 1,02 pour les mois 4 à 6 (hausse forfaitaire de 2 % au mois 4).
+  C'est une projection arithmétique, pas une prévision statistique : elle
+  ignore recrutements, départs, saisonnalité et variations de primes.
+- **Paie** : CNSS 4,48 % (plafond 6 000 DH), AMO 2,26 %, frais
+  professionnels 35 % jusqu'à 6 500 DH brut puis 25 % (plafond
+  2 916,67 DH), barème IR de la loi de finances 2025, réduction de
+  50 DH/mois par personne à charge (max 6, loi de finances 2026),
+  absence injustifiée déduite à salaire/26 par jour. Ces paramètres
+  sont documentés dans l'en-tête de `moteur.py` et couverts par des
+  tests, mais ils ne sont **pas validés par un expert paie ou un
+  comptable** et aucun texte officiel n'est reproduit dans ce dépôt :
+  vérifier contre les textes officiels en vigueur avant tout usage réel.
+
+## Construction et rôle de l'IA
+
+Atlas a été développé avec une assistance IA importante. Le propriétaire
+du projet a défini le besoin, choisi la stack (HTML/CSS/JavaScript,
+Python/Flask, PostgreSQL), arbitré les fonctionnalités et exigé la
+cohérence totale entre les écrans ; il teste les parcours et décide des
+publications. Le code a été en grande partie généré puis relu, corrigé et
+testé (suite pytest, vérifications manuelles sur la démo). Ce dépôt est
+donc une réalisation assistée par IA, dirigée et validée par son auteur,
+et non du code entièrement écrit à la main.
+
 ## Tests
 
 ```bash
