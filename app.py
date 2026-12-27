@@ -23,6 +23,12 @@ app.config.update(
     SESSION_COOKIE_SECURE=_PRODUCTION or os.environ.get("ATLAS_COOKIE_SECURE") == "1",
 )
 DEMO = os.environ.get("ATLAS_DEMO") == "1"
+# Compte de demonstration : aucun mot de passe par defaut public. L'acces
+# visiteur passe par le bouton demo (session lecture seule, voir /demo).
+# Le proprietaire peut definir ATLAS_DEMO_ADMIN_PASSWORD pour se connecter
+# en admin complet ; sans elle, un mot de passe aleatoire inconnu est genere.
+DEMO_ADMIN_EMAIL = "admin@atlas.local"
+DEMO_ADMIN_PASSWORD = os.environ.get("ATLAS_DEMO_ADMIN_PASSWORD") or None
 app.config["MAX_CONTENT_LENGTH"] = 3 * 1024 * 1024  # documents : 2 Mo max par fichier
 
 def jeton_csrf():
@@ -32,7 +38,8 @@ def jeton_csrf():
 
 @app.context_processor
 def injecter_csrf_demo():
-    return {"csrf_token": jeton_csrf, "demo": DEMO}
+    return {"csrf_token": jeton_csrf, "demo": DEMO,
+            "demo_lecture_seule": bool(session.get("demo_lecture_seule"))}
 
 @app.before_request
 def verifier_csrf():
@@ -63,13 +70,30 @@ def rh_requis(f):
         return f(*a, **k)
     return wrapper
 
+def _hash_demo_admin():
+    # Sans mot de passe defini par le proprietaire : aleatoire et inconnu,
+    # donc aucune connexion par mot de passe n'est possible sur la demo.
+    return generate_password_hash(DEMO_ADMIN_PASSWORD or secrets.token_urlsafe(32))
+
 def semer_demo(conn):
     if not DEMO:
         return
+    admin = db.executer(conn, "SELECT id FROM utilisateurs WHERE email=?",
+                        (DEMO_ADMIN_EMAIL,)).fetchone()
+    if admin:
+        # Rotation a chaque demarrage : un ancien mot de passe demo public
+        # ne fonctionne plus apres redeploiement.
+        db.executer(conn, "UPDATE utilisateurs SET mot_de_passe=?, role='admin' WHERE id=?",
+                    (_hash_demo_admin(), admin["id"]))
+        conn.commit()
     if db.executer(conn, "SELECT COUNT(*) c FROM utilisateurs").fetchone()["c"]:
+        if not admin:
+            db.executer(conn, "INSERT INTO utilisateurs(nom,email,mot_de_passe,role) VALUES(?,?,?,?)",
+                        ("Admin Atlas", DEMO_ADMIN_EMAIL, _hash_demo_admin(), "admin"))
+            conn.commit()
         return
     db.executer(conn, "INSERT INTO utilisateurs(nom,email,mot_de_passe,role) VALUES(?,?,?,?)",
-                ("Admin Atlas", "admin@atlas.local", generate_password_hash("admin123"), "admin"))
+                ("Admin Atlas", DEMO_ADMIN_EMAIL, _hash_demo_admin(), "admin"))
     demo = [
         ("Bennani","Salma","AB123456","Comptable","Finance",8500,2,0,85,6,4,4),
         ("El Amrani","Youssef","CD234567","Commercial","Ventes",6200,1,2,70,3,2,2),
@@ -168,6 +192,22 @@ def preparer():
     conn = db.initialiser(); semer_demo(conn); conn.close()
     _prepare = True
 
+@app.before_request
+def demo_lecture_seule():
+    """Session demo visiteur : consultation uniquement, aucune modification.
+    Seules la deconnexion, la reconnexion et la simulation (calcul sans
+    ecriture en base) restent autorisees en POST."""
+    if not session.get("demo_lecture_seule") or request.method != "POST":
+        return
+    if request.endpoint in ("deconnexion", "connexion", "demo", "simulation"):
+        return
+    flash("Demo en lecture seule : les modifications sont desactivees "
+          "pour les visiteurs. Les donnees affichees sont fictives.", "erreur")
+    retour = request.referrer
+    if retour and retour.startswith(request.host_url):
+        return redirect(retour)
+    return redirect(url_for("accueil"))
+
 @app.errorhandler(500)
 def erreur_500(e):
     return ("<h1>Atlas People Payroll</h1><p>Une erreur temporaire est survenue. "
@@ -220,6 +260,10 @@ def accueil():
 
 @app.route("/inscription", methods=["GET","POST"])
 def inscription():
+    if DEMO and request.method == "POST":
+        flash("Demo en lecture seule : la creation de compte est desactivee "
+              "sur la demonstration publique.", "erreur")
+        return redirect(url_for("connexion"))
     if request.method == "POST":
         nom = (request.form.get("nom") or "").strip()
         email = (request.form.get("email") or "").strip().lower()
@@ -263,6 +307,25 @@ def connexion():
         conn.commit(); conn.close()
         flash("Email ou mot de passe incorrect.", "erreur")
     return render_template("auth.html", mode="connexion")
+
+@app.route("/demo", methods=["POST"])
+def demo():
+    """Entree visiteur en un clic, sans mot de passe affiche ni partage :
+    session admin en lecture seule sur des donnees fictives."""
+    if not DEMO:
+        abort(404)
+    conn = db.connexion()
+    u = db.executer(conn, "SELECT * FROM utilisateurs WHERE email=?",
+                    (DEMO_ADMIN_EMAIL,)).fetchone()
+    conn.close()
+    if not u:
+        abort(404)
+    session.clear()
+    session["utilisateur"] = {"id": u["id"], "nom": u["nom"], "role": u["role"]}
+    session["demo_lecture_seule"] = True
+    flash("Bienvenue dans la demo Atlas : consultation en lecture seule, "
+          "donnees 100 % fictives.", "ok")
+    return redirect(url_for("accueil"))
 
 @app.route("/deconnexion", methods=["POST"])
 def deconnexion():

@@ -20,10 +20,9 @@
 <p class="hero-texte">Atlas calcule la paie marocaine (CNSS, AMO, IR), détecte les anomalies,
 propose les mobilités internes et prévoit votre masse salariale — chaque changement
 s'applique partout, instantanément.</p>
-<div class="hero-actions"><a class="bouton grand" href="/connexion">Essayer la démo</a>
-<a class="bouton fantome grand" href="/inscription">Créer un compte employé</a></div>
-{% if demo %}<p class="note">Démo : admin@atlas.local / admin123</p>{% endif %}
-<p class="note">Démonstration gratuite, sans installation · données 100 % fictives</p>
+<div class="hero-actions">{% if demo %}<form method="post" action="/demo"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="bouton grand" type="submit">Essayer la démo (lecture seule)</button></form>{% else %}<a class="bouton grand" href="/connexion">Se connecter</a>
+<a class="bouton fantome grand" href="/inscription">Créer un compte employé</a>{% endif %}</div>
+<p class="note">Démonstration gratuite en un clic, sans installation ni mot de passe · consultation en lecture seule · données 100 % fictives</p>
 <div class="hero-stats">
 <div><strong>22</strong><span>écrans reliés</span></div>
 <div><strong>7 789,61 DH</strong><span>net calculé pour 8 500 DH brut</span></div>
@@ -51,7 +50,7 @@ simule l'impact d'un recrutement et propose le meilleur poste pour chaque talent
 </div></section>
 <section id="faq" class="vitrine-section"><h2>Questions fréquentes</h2>
 <details><summary>Les chiffres de paie sont-ils officiels ?</summary><p>Ce sont des paramètres documentés (CNSS 4,48 %, AMO 2,26 %, barème IR loi de finances 2025) mais non validés par un expert paie : vérifiez contre les textes officiels avant tout usage réel.</p></details>
-<details><summary>Puis-je essayer sans installer ?</summary><p>Oui : la démo en ligne fonctionne avec des données fictives et le compte démo affiché ci-dessus.</p></details>
+<details><summary>Puis-je essayer sans installer ?</summary><p>Oui : la démo en ligne s'ouvre en un clic, en lecture seule, avec des données fictives.</p></details>
 <details><summary>Combien ça coûte ?</summary><p>Atlas est un projet étudiant open source sous licence MIT : le code est librement consultable sur GitHub, sans offre commerciale associée.</p></details>
 </section>
 <footer class="vitrine-pied">Atlas People Payroll — HTML · CSS · JavaScript · Python (Flask) · SQL / PostgreSQL<br>

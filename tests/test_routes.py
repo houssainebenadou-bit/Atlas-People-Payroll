@@ -2,6 +2,9 @@ import os, sys, tempfile
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 os.environ["ATLAS_DB"] = os.path.join(tempfile.mkdtemp(), "test.db")
 os.environ["ATLAS_DEMO"] = "1"
+# Mot de passe admin de test uniquement (jamais un defaut de l'application) :
+# il permet aux tests de routes d'exercer les modifications en admin complet.
+os.environ["ATLAS_DEMO_ADMIN_PASSWORD"] = "mot-de-passe-de-test-local"
 import app as atlas
 import db
 
@@ -14,7 +17,7 @@ def csrf():
 def login():
     client.get("/connexion")
     r = client.post("/connexion", data={"email": "admin@atlas.local",
-                    "mot_de_passe": "admin123", "csrf_token": csrf()})
+                    "mot_de_passe": "mot-de-passe-de-test-local", "csrf_token": csrf()})
     assert r.status_code == 302
     client.get("/accueil")  # nouveau jeton CSRF apres regeneration de session
 
@@ -78,3 +81,37 @@ def test_primes_dans_le_brut():
     avec = calculer_paie(8500, 2, 0, supplements=1000)
     assert avec["brut"] == sans["brut"] + 1000
     assert avec["net"] < sans["net"] + 1000  # cotisations et IR appliques
+
+
+def test_demo_visiteur_lecture_seule_sans_mot_de_passe():
+    visiteur = atlas.app.test_client()
+    page = visiteur.get("/")
+    assert page.status_code == 200
+    assert ("admin"+"123").encode() not in page.data  # aucun identifiant public affiche
+    with visiteur.session_transaction() as s:
+        jeton = s.get("_csrf", "")
+    r = visiteur.post("/demo", data={"csrf_token": jeton})
+    assert r.status_code == 302  # entree en un clic, sans mot de passe
+    assert visiteur.get("/accueil").status_code == 200
+    with visiteur.session_transaction() as s:
+        jeton = s.get("_csrf", "")
+        assert s.get("demo_lecture_seule") is True
+    avant = salaire(1)
+    # Tentative de modification : refusee, aucune ecriture en base.
+    visiteur.post("/employes/1/supprimer", data={"csrf_token": jeton})
+    visiteur.post("/saisie", data={"csrf_token": jeton, "nom": "Intrus",
+                  "prenom": "Demo", "cin": "ZZ111111", "salaire": "99999",
+                  "poste": "X", "departement": "Y"})
+    assert salaire(1) == avant
+    conn = db.connexion()
+    n = db.executer(conn, "SELECT COUNT(*) c FROM employes WHERE nom='Intrus'").fetchone()["c"]
+    conn.close()
+    assert n == 0
+    # L'ancien mot de passe demo public ne connecte plus personne.
+    autre = atlas.app.test_client()
+    autre.get("/connexion")
+    with autre.session_transaction() as s:
+        jeton = s.get("_csrf", "")
+    r = autre.post("/connexion", data={"email": "admin@atlas.local",
+                   "mot_de_passe": "admin"+"123", "csrf_token": jeton})
+    assert r.status_code == 200  # reste sur la page de connexion

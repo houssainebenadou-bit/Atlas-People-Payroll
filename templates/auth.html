@@ -18,6 +18,8 @@
     <button class="plein">{{ "Créer le compte" if mode=="inscription" else "Se connecter" }}</button></form>
     {% if mode=="inscription" %}<p>Déjà un compte ? <a href="/connexion">Se connecter</a></p>
     {% else %}<p>Nouvel employé ? <a href="/inscription">Créer un compte</a></p>
-    {% if demo %}<p class="demo">Démo admin : admin@atlas.local / admin123</p>{% endif %}{% endif %}
+    {% if demo %}<form method="post" action="/demo"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <button class="plein" type="submit">Entrer dans la démo (lecture seule, sans mot de passe)</button></form>
+    <p class="note">Démonstration publique en lecture seule, données fictives : aucune modification n'est possible pour les visiteurs.</p>{% endif %}{% endif %}
   </div>
 </section>{% endblock %}

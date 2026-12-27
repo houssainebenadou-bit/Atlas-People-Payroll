@@ -45,7 +45,7 @@ informations par l'employé ou le RH, validation RH, paie marocaine
 
 ## Application en ligne
 
-https://atlas-people-payroll-demo.vercel.app — compte démo : `admin@atlas.local` / `admin123` (données fictives, base PostgreSQL).
+https://atlas-people-payroll-demo.vercel.app — accès démo en un clic depuis la page d'accueil, en **lecture seule** et sans mot de passe partagé (données fictives, base PostgreSQL). Les visiteurs peuvent consulter tous les écrans, mais aucune modification n'est possible depuis la session démo.
 
 ## Technologies
 
@@ -64,8 +64,11 @@ python -m venv .venv
 ATLAS_DEMO=1 .venv/bin/python app.py
 ```
 
-Ouvrir http://127.0.0.1:5000 — démo : `admin@atlas.local` / `admin123`
-(le compte démo n'est créé que si `ATLAS_DEMO=1`).
+Ouvrir http://127.0.0.1:5000 puis cliquer « Essayer la démo » : session
+visiteur en lecture seule, sans mot de passe (le compte démo n'est créé que
+si `ATLAS_DEMO=1`). Pour tester les modifications en admin complet en local,
+définir en plus `ATLAS_DEMO_ADMIN_PASSWORD` avec un mot de passe de votre
+choix, puis se connecter avec l'e-mail `admin@atlas.local`.
 Sans PostgreSQL, un fichier SQLite local est utilisé pour le développement.
 
 ## Production
@@ -73,7 +76,12 @@ Sans PostgreSQL, un fichier SQLite local est utilisé pour le développement.
 Variables d'environnement obligatoires : `SECRET_KEY` (longue et aléatoire,
 l'application refuse de démarrer sans elle en production) et `DATABASE_URL`.
 `ATLAS_DEMO=1` uniquement pour une démo publique avec données fictives :
-sans elle, aucun compte par défaut n'est créé. Paie calculée avec le barème
+sans elle, aucun compte par défaut n'est créé. En mode démo, aucun mot de
+passe admin public n'existe : les visiteurs entrent en lecture seule via le
+bouton démo, et le mot de passe du compte démo est régénéré à chaque
+démarrage (aléatoire et inconnu, sauf si le propriétaire définit
+`ATLAS_DEMO_ADMIN_PASSWORD` dans les variables d'environnement — à ne
+jamais publier). La création de compte est aussi désactivée en mode démo. Paie calculée avec le barème
 IR de la loi de finances 2025, frais professionnels 35 %/25 % et
 50 DH/mois par personne à charge (loi de finances 2026). Absences, primes
 et avances comptent uniquement pour leur mois.

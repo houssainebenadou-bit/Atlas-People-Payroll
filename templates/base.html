@@ -39,6 +39,7 @@
 </aside>
 <main class="contenu">
 {% for cat,msg in get_flashed_messages(with_categories=true) %}<p class="flash {{cat}}">{{msg}}</p>{% endfor %}
+{% if demo_lecture_seule %}<p class="flash">Mode démo : consultation en lecture seule, données fictives. Les modifications sont désactivées pour les visiteurs.</p>{% endif %}
 {% block contenu %}{% endblock %}
 </main></div>
 {% else %}
