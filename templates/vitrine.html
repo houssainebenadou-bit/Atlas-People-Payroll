@@ -1,10 +1,18 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Atlas People Payroll — La paie marocaine, pilotée par Python</title>
+<meta name="description" content="Paie marocaine (CNSS, AMO, IR), congés, talents et prévision de masse salariale dans un seul système — démo en ligne avec données fictives.">
+<meta name="author" content="El Houssaine Benadou">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Atlas People Payroll — La paie marocaine, pilotée par Python">
+<meta property="og:description" content="La paie, les talents et les décisions RH dans un seul système : CNSS, AMO, IR, anomalies détectées par Python, prévision 6 mois.">
+<meta property="og:url" content="https://atlas-people-payroll-demo.vercel.app">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cpolygon points='50,8 92,88 8,88' fill='%230f766e'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="/static/style.css"></head>
 <body class="vitrine">
 <header class="vitrine-nav"><div class="marque">⬢ Atlas <span>People Payroll</span></div>
-<nav><a href="#fonctions">Fonctions</a><a href="#python">Moteur Python</a>
+<nav aria-label="Navigation principale"><a href="#fonctions">Fonctions</a><a href="#python">Moteur Python</a>
 <a class="bouton" href="/connexion">Se connecter</a></nav></header>
 <section class="hero">
 <p class="surtitre">Gestion des salariés · Paie marocaine · Analyse Python</p>
@@ -15,6 +23,7 @@ s'applique partout, instantanément.</p>
 <div class="hero-actions"><a class="bouton grand" href="/connexion">Essayer la démo</a>
 <a class="bouton fantome grand" href="/inscription">Créer un compte employé</a></div>
 {% if demo %}<p class="note">Démo : admin@atlas.local / admin123</p>{% endif %}
+<p class="note">Démonstration gratuite, sans installation · données 100 % fictives</p>
 <div class="hero-stats">
 <div><strong>22</strong><span>écrans reliés</span></div>
 <div><strong>7 789,61 DH</strong><span>net calculé pour 8 500 DH brut</span></div>
@@ -34,6 +43,20 @@ s'applique partout, instantanément.</p>
 <p>Le moteur Python détecte les doublons de CIN, les salaires anormaux et les absences excessives,
 simule l'impact d'un recrutement et propose le meilleur poste pour chaque talent.</p>
 <a class="bouton grand" href="/connexion">Voir le moteur en action</a></section>
+<section id="comment" class="vitrine-section"><h2>Comment ça marche</h2>
+<div class="grille-fonctions">
+<div class="fonction"><h3>1. L'employé saisit</h3><p>Chaque salarié remplit sa fiche ; le RH valide. Les salaires restent protégés par rôle.</p></div>
+<div class="fonction"><h3>2. Python calcule et alerte</h3><p>Paie CNSS/AMO/IR, anomalies, doublons et risque de départ sont détectés automatiquement.</p></div>
+<div class="fonction"><h3>3. Le RH décide</h3><p>Mobilités, augmentations simulées et bulletins imprimables — chaque décision est tracée dans le journal d'audit.</p></div>
+</div></section>
+<section id="faq" class="vitrine-section"><h2>Questions fréquentes</h2>
+<details><summary>Les chiffres de paie sont-ils officiels ?</summary><p>Ce sont des paramètres documentés (CNSS 4,48 %, AMO 2,26 %, barème IR loi de finances 2025) mais non validés par un expert paie : vérifiez contre les textes officiels avant tout usage réel.</p></details>
+<details><summary>Puis-je essayer sans installer ?</summary><p>Oui : la démo en ligne fonctionne avec des données fictives et le compte démo affiché ci-dessus.</p></details>
+<details><summary>Combien ça coûte ?</summary><p>Atlas est un projet étudiant open source sous licence MIT : le code est librement consultable sur GitHub, sans offre commerciale associée.</p></details>
+</section>
 <footer class="vitrine-pied">Atlas People Payroll — HTML · CSS · JavaScript · Python (Flask) · SQL / PostgreSQL<br>
-Projet de El Houssaine Benadou · Données de démonstration fictives</footer>
+© 2026 El Houssaine Benadou ·
+<a href="mailto:houssainebenadou@gmail.com">houssainebenadou@gmail.com</a> ·
+<a href="https://github.com/houssainebenadou-bit" target="_blank" rel="noopener">GitHub</a> ·
+Licence MIT · Données de démonstration fictives</footer>
 </body></html>

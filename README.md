@@ -43,7 +43,7 @@ informations par l'employé ou le RH, validation RH, paie marocaine
 
 - **Répertoire 360°** : toutes les informations de chaque employé au même endroit
 
-## Démo en ligne
+## Application en ligne
 
 https://atlas-people-payroll-demo.vercel.app — compte démo : `admin@atlas.local` / `admin123` (données fictives, base PostgreSQL).
 
@@ -137,6 +137,13 @@ et non du code entièrement écrit à la main.
 
 Données de démonstration fictives uniquement.
 
-## Auteur
+## Auteur et licence
 
-El Houssaine Benadou
+Atlas People Payroll est porté par **El Houssaine Benadou** — direction
+du produit, choix des fonctionnalités et validation des parcours, avec
+une assistance IA importante pour le code (voir plus haut).
+Contact : [houssainebenadou@gmail.com](mailto:houssainebenadou@gmail.com)
+· [github.com/houssainebenadou-bit](https://github.com/houssainebenadou-bit)
+
+© 2026 El Houssaine Benadou — code publié sous [licence MIT](LICENSE),
+données de démonstration fictives uniquement.

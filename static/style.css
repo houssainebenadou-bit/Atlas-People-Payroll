@@ -151,3 +151,8 @@ box-shadow:0 6px 24px #0b1f2a0d}.fonction h3{margin-top:0}
 .barre-recherche{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:18px}
 .barre-recherche input,.barre-recherche select{padding:11px 14px;border:1px solid #cfdcd4;border-radius:10px}
 body.sombre .grille-infos div{background:#16262e}
+
+.vitrine details{border-top:1px solid #e2eae6;padding:12px 0;max-width:760px}
+.vitrine summary{cursor:pointer;font-weight:700}
+.vitrine details p{color:#5b6b63}
+.vitrine a:focus-visible,.vitrine summary:focus-visible{outline:3px solid #f2c94c;outline-offset:2px}
